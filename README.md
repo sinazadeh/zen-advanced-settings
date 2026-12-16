@@ -1,14 +1,6 @@
 # Advanced Settings for Zen
 
-A Sine mod for exploring preferences in your current Zen profile. It uses
-the settings-page format from [Calmer Zen](https://github.com/sinazadeh/calmer-zen),
-which credits [oom333/zen-tab-groups](https://github.com/oom333/zen-tab-groups)
-for the page's visual format. Calmer Zen originated with
-[KiKaraage](https://github.com/KiKaraage/ZenMods); the inherited code retains
-its MIT license and credits.
-The inherited Calmer Zen files also credit
-[Context Menu Icons](https://github.com/Starry-AXQG/Context-Menu-Icons) by
-Starry-AXQG for its Fluent and ZenUI icons and related features.
+A Sine mod for exploring preferences in your current Zen profile.
 
 ## What it does
 
