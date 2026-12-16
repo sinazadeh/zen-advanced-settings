@@ -50,7 +50,9 @@
                   Installed default differs
                 </option>
                 <option value="recommended">Has recommendations</option>
-                <option value="published-zen">Published by Zen 1.26b</option>
+                <option id="published-zen-option" value="published-zen">
+                  Published by Zen 1.26b
+                </option>
                 <option value="documented">Documented</option>
                 <option value="unknown">Not individually verified</option>
                 <option value="browser-state">Browser-maintained state</option>
@@ -65,6 +67,7 @@
             </label>
             <button id="refresh" type="button">Refresh</button>
           </div>
+          <p id="startup-status" class="warning" role="alert" hidden></p>
           <p id="count" class="muted" role="status"></p>
           <div id="list" class="list"></div>
           <button id="show-more" class="show-more" type="button" hidden>

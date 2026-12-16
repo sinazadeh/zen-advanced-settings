@@ -16,7 +16,7 @@ const page = await readFile(
   "utf8",
 );
 
-function setup() {
+function setup({ includePublished = true, unreadable = null } = {}) {
   const defaults = new Map([
     ["browser.ctrlTab.sortByRecentlyUsed", false],
     ["browser.menu.showViewImageInfo", false],
@@ -64,6 +64,8 @@ function setup() {
       "status-filter",
       "category-filter",
       "show-more",
+      "published-zen-option",
+      "startup-status",
       "refresh",
       "sample-note",
     ].map((id) => [id, makeNode("div")]),
@@ -79,20 +81,23 @@ function setup() {
         : typeof map.get(name) === "number"
           ? 64
           : 32;
+  const readValue = (map, name) => {
+    if (name === unreadable) throw new Error("preference unavailable");
+    return map.get(name);
+  };
   const branch = (map) => ({
     getPrefType: (name) => type(map, name),
-    getBoolPref: (name) => map.get(name),
-    getStringPref: (name) => map.get(name),
-    getIntPref: (name) => map.get(name),
+    getBoolPref: (name) => readValue(map, name),
+    getStringPref: (name) => readValue(map, name),
+    getIntPref: (name) => readValue(map, name),
   });
   const prefs = {
     getPrefType: (name) => type(values.has(name) ? values : defaults, name),
     getBoolPref: (name) =>
-      values.has(name) ? values.get(name) : defaults.get(name),
+      readValue(values.has(name) ? values : defaults, name),
     getStringPref: (name) =>
-      values.has(name) ? values.get(name) : defaults.get(name),
-    getIntPref: (name) =>
-      values.has(name) ? values.get(name) : defaults.get(name),
+      readValue(values.has(name) ? values : defaults, name),
+    getIntPref: (name) => readValue(values.has(name) ? values : defaults, name),
     PREF_INVALID: 0,
     PREF_BOOL: 128,
     PREF_INT: 64,
@@ -128,7 +133,10 @@ function setup() {
     },
     console,
   });
-  vm.runInContext(`${catalog}\n${zenDefaults}\n${page}`, context);
+  vm.runInContext(
+    `${catalog}\n${includePublished ? zenDefaults : ""}\n${page}`,
+    context,
+  );
   const text = (element) =>
     [
       element.textContent,
@@ -212,6 +220,24 @@ test("selection still renders when Zen rejects a preference observer", () => {
   app.select("example.private");
   assert.equal(app.ids.get("detail-title").textContent, "example.private");
   assert.ok(app.text().includes("Hidden for privacy"));
+});
+
+test("startup survives inaccessible preferences and a missing Zen snapshot", () => {
+  const unreadable = setup({ unreadable: "example.private" });
+  assert.match(unreadable.ids.get("count").textContent, /preferences/);
+  assert.ok(unreadable.listText().length > 0);
+  unreadable.select("example.private");
+  unreadable.buttons()[0].listeners.click();
+  assert.ok(unreadable.text().includes("Not available"));
+
+  const withoutSnapshot = setup({ includePublished: false });
+  assert.match(withoutSnapshot.ids.get("count").textContent, /preferences/);
+  assert.ok(withoutSnapshot.listText().includes("Ctrl+Tab order"));
+  assert.equal(withoutSnapshot.ids.get("published-zen-option").hidden, true);
+  assert.match(
+    withoutSnapshot.ids.get("startup-status").textContent,
+    /snapshot is unavailable/,
+  );
 });
 
 test("published Zen defaults are pinned, filterable, and shown separately", () => {

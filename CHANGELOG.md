@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-16
+
+### Fixed
+
+- Keep the preference list rendering when an individual browser preference
+  cannot be read or the bundled Zen snapshot is unavailable, and show a visible
+  startup error instead of an empty page for any remaining failure.
+
 ## [0.2.0] - 2026-12-16
 
 ### Added

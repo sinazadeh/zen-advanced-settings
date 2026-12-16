@@ -3,6 +3,15 @@
 /* global AdvancedSettingsCatalog, AdvancedSettingsFamilies, ZenPublishedDefaults, ZenPublishedDefaultsSource */
 
 const catalog = AdvancedSettingsCatalog;
+const publishedDefaultsAvailable =
+  typeof ZenPublishedDefaults !== "undefined" &&
+  typeof ZenPublishedDefaultsSource !== "undefined";
+const publishedDefaults = publishedDefaultsAvailable
+  ? ZenPublishedDefaults
+  : Object.freeze({});
+const publishedDefaultsSource = publishedDefaultsAvailable
+  ? ZenPublishedDefaultsSource
+  : Object.freeze({ version: "unavailable" });
 const inZen = typeof Services !== "undefined";
 const chromeWindow = inZen ? window.browsingContext?.topChromeWindow : null;
 const api = chromeWindow?.ZenAdvancedSettings;
@@ -15,6 +24,7 @@ const count = document.getElementById("count");
 const statusFilter = document.getElementById("status-filter");
 const categoryFilter = document.getElementById("category-filter");
 const showMore = document.getElementById("show-more");
+const startupStatus = document.getElementById("startup-status");
 let selected = null;
 let names = [];
 let revealed = false;
@@ -52,13 +62,17 @@ function node(tag, text, className) {
 
 function readPref(name, defaults = false) {
   if (!inZen) return (defaults ? sampleDefaults : sample).get(name);
-  const branch = defaults
-    ? Services.prefs.getDefaultBranch("")
-    : Services.prefs;
-  const type = branch.getPrefType(name);
-  if (type === Services.prefs.PREF_BOOL) return branch.getBoolPref(name);
-  if (type === Services.prefs.PREF_INT) return branch.getIntPref(name);
-  if (type === Services.prefs.PREF_STRING) return branch.getStringPref(name);
+  try {
+    const branch = defaults
+      ? Services.prefs.getDefaultBranch("")
+      : Services.prefs;
+    const type = branch.getPrefType(name);
+    if (type === Services.prefs.PREF_BOOL) return branch.getBoolPref(name);
+    if (type === Services.prefs.PREF_INT) return branch.getIntPref(name);
+    if (type === Services.prefs.PREF_STRING) return branch.getStringPref(name);
+  } catch {
+    // One inaccessible preference must not prevent the rest from rendering.
+  }
   return undefined;
 }
 
@@ -67,15 +81,24 @@ function format(value) {
 }
 
 function hasProfileValue(name) {
-  return inZen ? Services.prefs.prefHasUserValue(name) : sample.has(name);
+  if (!inZen) return sample.has(name);
+  try {
+    return Services.prefs.prefHasUserValue(name);
+  } catch {
+    return false;
+  }
 }
 
 function hasInstalledDefault(name) {
   if (!inZen) return sampleDefaults.has(name);
-  return (
-    Services.prefs.getDefaultBranch("").getPrefType(name) !==
-    Services.prefs.PREF_INVALID
-  );
+  try {
+    return (
+      Services.prefs.getDefaultBranch("").getPrefType(name) !==
+      Services.prefs.PREF_INVALID
+    );
+  } catch {
+    return false;
+  }
 }
 
 function matchingFirefoxReference() {
@@ -125,8 +148,8 @@ function inferredCategory(name) {
 
 function createMetadata(name) {
   const item = Object.hasOwn(catalog, name) ? catalog[name] : null;
-  const publishedEntries = Object.hasOwn(ZenPublishedDefaults, name)
-    ? ZenPublishedDefaults[name]
+  const publishedEntries = Object.hasOwn(publishedDefaults, name)
+    ? publishedDefaults[name]
     : [];
   const stored = hasProfileValue(name);
   const hasDefault = hasInstalledDefault(name);
@@ -177,14 +200,22 @@ function metadata(name) {
 }
 
 function collect() {
-  const availableNames = inZen
-    ? Services.prefs.getChildList("")
-    : [...sample.keys()];
+  let availableNames = [...sample.keys()];
+  if (inZen) {
+    try {
+      availableNames = Services.prefs.getChildList("");
+    } catch {
+      startupStatus.hidden = false;
+      startupStatus.textContent =
+        "Zen did not expose its installed preference list. Showing sourced preferences only.";
+      availableNames = [];
+    }
+  }
   names = [
     ...new Set([
       ...availableNames,
       ...Object.keys(catalog),
-      ...Object.keys(ZenPublishedDefaults),
+      ...Object.keys(publishedDefaults),
     ]),
   ];
   metadataByName = new Map(names.map((name) => [name, createMetadata(name)]));
@@ -290,10 +321,7 @@ function preferenceBadges(meta) {
   if (meta.recommended) badges.push(badge("Recommended", "recommended"));
   if (meta.published)
     badges.push(
-      badge(
-        `Published by Zen ${ZenPublishedDefaultsSource.version}`,
-        "published",
-      ),
+      badge(`Published by Zen ${publishedDefaultsSource.version}`, "published"),
     );
   if (!meta.item && !meta.browserManaged)
     badges.push(badge("Unverified", "unverified"));
@@ -307,7 +335,7 @@ function priorityLabel(meta) {
   if (meta.recommended) return "Recommended";
   if (meta.item) return "Documented";
   if (meta.published)
-    return `Published by Zen ${ZenPublishedDefaultsSource.version}`;
+    return `Published by Zen ${publishedDefaultsSource.version}`;
   if (meta.profileOnly) return "Other profile values";
   if (meta.matchesDefault) return "Stored values matching defaults";
   return "Other available";
@@ -361,7 +389,7 @@ function addPublishedFields(dl, meta, canCompareInstalled) {
       publishedGroupLabels[entry.group] ?? "Published preference default";
     addField(
       dl,
-      `Zen ${ZenPublishedDefaultsSource.version} ${label} (${source})`,
+      `Zen ${publishedDefaultsSource.version} ${label} (${source})`,
       isBuildPlaceholder(entry.value)
         ? "Build-dependent value; the published source does not contain one literal default."
         : format(entry.value),
@@ -380,13 +408,13 @@ function addPublishedFields(dl, meta, canCompareInstalled) {
   if (!canCompareInstalled) {
     addField(
       dl,
-      `Zen ${ZenPublishedDefaultsSource.version} comparison`,
+      `Zen ${publishedDefaultsSource.version} comparison`,
       "Reveal current and installed values locally to compare this uncataloged preference.",
     );
   } else if (comparable.length === 1 && hasInstalledDefault(meta.name)) {
     addField(
       dl,
-      `Zen ${ZenPublishedDefaultsSource.version} comparison`,
+      `Zen ${publishedDefaultsSource.version} comparison`,
       readPref(meta.name, true) === comparable[0].value
         ? "The installed browser default matches this published Zen value."
         : "The installed browser default differs. The installed Zen version, platform, edition, or later source changes may explain this.",
@@ -394,13 +422,13 @@ function addPublishedFields(dl, meta, canCompareInstalled) {
   } else if (comparable.length === 1) {
     addField(
       dl,
-      `Zen ${ZenPublishedDefaultsSource.version} comparison`,
+      `Zen ${publishedDefaultsSource.version} comparison`,
       "No installed browser default is available for comparison.",
     );
   } else {
     addField(
       dl,
-      `Zen ${ZenPublishedDefaultsSource.version} comparison`,
+      `Zen ${publishedDefaultsSource.version} comparison`,
       "Not determined because the published value is conditional or build-dependent.",
     );
   }
@@ -429,7 +457,7 @@ function renderDetail() {
         (family
           ? `${family.description} The exact entry has not been individually verified.`
           : meta.published
-            ? `Zen publishes this preference in release ${ZenPublishedDefaultsSource.version}. No individually verified explanation is available yet.`
+            ? `Zen publishes this preference in release ${publishedDefaultsSource.version}. No individually verified explanation is available yet.`
             : "No verified explanation is available yet. This may be browser, extension, account, or profile state."),
     ),
   );
@@ -639,5 +667,23 @@ window.addEventListener("unload", () => {
   stopObserving();
 });
 document.getElementById("sample-note").hidden = inZen;
-collect();
-renderList();
+if (!publishedDefaultsAvailable) {
+  document.getElementById("published-zen-option").hidden = true;
+  if (statusFilter.value === "published-zen") statusFilter.value = "highlights";
+  startupStatus.hidden = false;
+  startupStatus.textContent =
+    "The bundled Zen preference snapshot is unavailable. Showing installed and curated preferences.";
+}
+try {
+  collect();
+  renderList();
+} catch {
+  count.textContent = "Preferences could not be loaded.";
+  list.replaceChildren(
+    node(
+      "p",
+      "An unexpected browser preference error occurred. Refresh the page after restarting Zen.",
+      "warning",
+    ),
+  );
+}
