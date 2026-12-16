@@ -1,6 +1,6 @@
 "use strict";
 
-/* global AdvancedSettingsCatalog, AdvancedSettingsSections, AdvancedSettingsPresets, applyChanges, changeListeners, format, hasProfileValue, inZen, node, readPref, resetList, search, statusFilter, writeBlockedReason */
+/* global AdvancedSettingsCatalog, AdvancedSettingsSections, AdvancedSettingsPresets, applyChanges, changeListeners, hasProfileValue, inZen, node, readPref, resetList, search, statusFilter, writeBlockedReason */
 
 // The Settings view: a short list of catalogued settings with plain-language
 // controls. Everything else stays in the All preferences view.
@@ -59,9 +59,38 @@
     };
   }
 
+  function plural(count, singular, pluralForm = `${singular}s`) {
+    return `${count} ${count === 1 ? singular : pluralForm}`;
+  }
+
+  // Raw numbers are meaningless without their unit, so show them with one:
+  // durations in the largest whole unit and counts with their noun.
+  function formatUnit(value, unit) {
+    if (typeof value !== "number") return String(value);
+    if (unit === "seconds" || unit === "milliseconds") {
+      const seconds = unit === "seconds" ? value : value / 1000;
+      for (const [name, size] of [
+        ["day", 86400],
+        ["hour", 3600],
+        ["minute", 60],
+      ]) {
+        if (seconds >= size && seconds % size === 0) {
+          return plural(seconds / size, name);
+        }
+      }
+      return plural(seconds, "second");
+    }
+    if (unit === "tabs") return plural(value, "tab");
+    if (unit === "connections") return plural(value, "connection");
+    if (unit === "bytes") return plural(value, "byte");
+    if (unit === "MB") return `${value} MB`;
+    return String(value);
+  }
+
   function describeValue(item, value) {
     if (value === undefined) return "Not available";
     if (item.control.type === "toggle") return value ? "On" : "Off";
+    if (item.control.unit) return formatUnit(value, item.control.unit);
     const option = item.control.options.find((entry) => entry.value === value);
     return option ? option.label : String(value);
   }
@@ -70,9 +99,7 @@
     const state = stateOf(name);
     if (state.changed) return describeValue(item, state.current);
     if (state.current === undefined) return "Browser default";
-    return item.control.type === "toggle"
-      ? `${describeValue(item, state.current)} (browser default)`
-      : `${state.current} (browser default)`;
+    return `${describeValue(item, state.current)} (browser default)`;
   }
 
   function badge(text, className) {
@@ -109,10 +136,16 @@
     const add = (label, value) =>
       dl.append(node("dt", label), node("dd", value));
     add("Preference", name);
-    add("Current value", format(state.current));
-    add("Installed browser default", format(state.installedDefault));
+    add("Current value", describeValue(item, state.current));
+    add(
+      "Installed browser default",
+      describeValue(item, state.installedDefault),
+    );
     for (const recommendation of item.recommendations ?? []) {
-      add(`${recommendation.source} suggests`, format(recommendation.value));
+      add(
+        `${recommendation.source} suggests`,
+        describeValue(item, recommendation.value),
+      );
     }
     details.append(dl);
     text.append(details);
@@ -143,11 +176,13 @@
         label:
           state.installedDefault === undefined
             ? "Browser default"
-            : `Browser default (${state.installedDefault})`,
+            : `Browser default (${describeValue(item, state.installedDefault)})`,
       },
       ...item.control.options.map((option, index) => ({
         key: String(index),
-        label: option.label,
+        label: item.control.unit
+          ? formatUnit(option.value, item.control.unit)
+          : option.label,
         value: option.value,
       })),
     ];
@@ -156,7 +191,10 @@
     );
     const custom = state.changed && !selectedOption;
     if (custom) {
-      options.push({ key: "custom", label: `Custom (${state.current})` });
+      options.push({
+        key: "custom",
+        label: `Custom (${describeValue(item, state.current)})`,
+      });
     }
     for (const option of options) {
       const element = node("option", option.label);

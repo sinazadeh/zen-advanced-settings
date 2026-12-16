@@ -6,9 +6,14 @@
 //
 // An entry appears on the Settings page only when it has a `control`:
 //   { type: "toggle" }                          a Boolean preference
-//   { type: "choice", options: [{ label, value }] }
+//   { type: "choice", options: [{ label, value }], unit? }
 //                                               alternatives to the browser
-//                                               default, which is always offered
+//                                               default, which is always offered.
+//                                               `unit` ("seconds", "milliseconds",
+//                                               "tabs", "connections", "bytes",
+//                                               "MB") makes the page show every
+//                                               value with it and derive option
+//                                               labels, so options then omit `label`
 // Other fields: `section` and `group` place it on the page; `tier` is
 // "essential", "common" or "expert" (expert entries are hidden by default);
 // `risk` is "safe", "tradeoff" or "may-break-sites"; `platforms` limits it to
@@ -236,10 +241,8 @@ const AdvancedSettingsCatalog = Object.freeze({
     risk: "tradeoff",
     control: {
       type: "choice",
-      options: [
-        { label: "5 minutes", value: 300000 },
-        { label: "1 minute", value: 60000 },
-      ],
+      unit: "milliseconds",
+      options: [{ value: 300000 }, { value: 60000 }],
     },
   },
   "browser.sessionstore.max_tabs_undo": {
@@ -257,7 +260,8 @@ const AdvancedSettingsCatalog = Object.freeze({
     risk: "tradeoff",
     control: {
       type: "choice",
-      options: [{ label: "10 tabs", value: 10 }],
+      unit: "tabs",
+      options: [{ value: 10 }],
     },
   },
   "browser.newtab.preload": {
@@ -302,7 +306,8 @@ const AdvancedSettingsCatalog = Object.freeze({
     risk: "tradeoff",
     control: {
       type: "choice",
-      options: [{ label: "Larger cache (20)", value: 20 }],
+      unit: "MB",
+      options: [{ value: 20 }],
     },
   },
   "gfx.canvas.accelerated.cache-size": {
@@ -319,13 +324,13 @@ const AdvancedSettingsCatalog = Object.freeze({
     risk: "tradeoff",
     control: {
       type: "choice",
-      options: [{ label: "Larger cache (512)", value: 512 }],
+      options: [{ label: "512", value: 512 }],
     },
   },
   "media.cache_readahead_limit": {
     title: "Video buffering ahead",
     description:
-      "How many seconds of playback the browser may download ahead of what you are watching. Does not apply to videos above 720p that use adaptive streaming.",
+      "How much playback the browser may download ahead of what you are watching. Does not apply to videos above 720p that use adaptive streaming.",
     warning: "Buffering far ahead uses more network and memory.",
     category: "Media",
     recommendations: [{ source: "Betterfox Fastfox", value: 3600 }],
@@ -335,7 +340,8 @@ const AdvancedSettingsCatalog = Object.freeze({
     risk: "tradeoff",
     control: {
       type: "choice",
-      options: [{ label: "Up to 60 minutes ahead", value: 3600 }],
+      unit: "seconds",
+      options: [{ value: 3600 }],
     },
   },
   "image.mem.decode_bytes_at_a_time": {
@@ -350,13 +356,14 @@ const AdvancedSettingsCatalog = Object.freeze({
     risk: "tradeoff",
     control: {
       type: "choice",
-      options: [{ label: "Larger chunks (32768)", value: 32768 }],
+      unit: "bytes",
+      options: [{ value: 32768 }],
     },
   },
   "network.dnsCacheExpiration": {
     title: "Keep website addresses cached longer",
     description:
-      "How many seconds the browser remembers the address it looked up for a site. Ignored when encrypted DNS (DoH/TRR) is used.",
+      "How long the browser remembers the address it looked up for a site. Ignored when encrypted DNS (DoH/TRR) is used.",
     category: "Network",
     recommendations: [{ source: "Betterfox Fastfox", value: 3600 }],
     section: "performance",
@@ -365,7 +372,8 @@ const AdvancedSettingsCatalog = Object.freeze({
     risk: "safe",
     control: {
       type: "choice",
-      options: [{ label: "1 hour", value: 3600 }],
+      unit: "seconds",
+      options: [{ value: 3600 }],
     },
   },
   "network.http.max-persistent-connections-per-server": {
@@ -381,7 +389,8 @@ const AdvancedSettingsCatalog = Object.freeze({
     risk: "tradeoff",
     control: {
       type: "choice",
-      options: [{ label: "10 connections", value: 10 }],
+      unit: "connections",
+      options: [{ value: 10 }],
     },
   },
   "network.http.max-connections": {
@@ -396,7 +405,8 @@ const AdvancedSettingsCatalog = Object.freeze({
     risk: "tradeoff",
     control: {
       type: "choice",
-      options: [{ label: "1800 connections", value: 1800 }],
+      unit: "connections",
+      options: [{ value: 1800 }],
     },
   },
   "zen.view.compact.animate-sidebar": {

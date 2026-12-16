@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-16
+
+### Changed
+
+- Show units with every value in the Settings view (for example "1 minute (browser default) → 1 hour" instead of "60 → 1 hour"), including drop-down options, details and suggestions.
+
 ## [0.3.1] - 2026-12-16
 
 ### Changed

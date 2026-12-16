@@ -453,13 +453,14 @@ test("presets preview first, apply only selected changes, and undo together", ()
     app.find(
       app.ids.get("preset-preview"),
       (element) =>
-        element.textContent === "5 (browser default) → Larger cache (20)",
-    ).length === 1,
+        element.textContent === "5 MB (browser default) → 20 MB" ||
+        element.textContent === "1 minute (browser default) → 1 hour",
+    ).length === 3,
   );
   assert.ok(
     app.find(
       app.control("gfx.content.skia-font-cache-size"),
-      (element) => element.textContent === "Browser default (5)",
+      (element) => element.textContent === "Browser default (5 MB)",
     ).length === 1,
   );
   const skip = rows[0].children[0];
@@ -477,15 +478,38 @@ test("presets preview first, apply only selected changes, and undo together", ()
   assert.equal(app.values.has("network.dnsCacheExpiration"), false);
 });
 
-test("suggestions offer unmet performance recommendations", () => {
+test("suggestions offer unmet performance recommendations, with units", () => {
   const app = setup();
   assert.equal(app.ids.get("suggestions").hidden, false);
+  const suggestionText = () =>
+    app.find(app.ids.get("suggestion-list"), (element) => element.tag === "p");
+  assert.ok(
+    suggestionText().some((element) =>
+      element.textContent.includes("Now: 10 minutes (browser default)"),
+    ),
+  );
   const apply = app.find(
     app.ids.get("suggestion-list"),
     (element) => element.tag === "button" && element.textContent === "Apply",
   )[0];
   apply.listeners.click();
   assert.equal(app.writes.length, 1);
+
+  // 60 seconds is not 60 minutes, but a value that already matches the
+  // suggestion, whoever set it, is not suggested again.
+  const names = () =>
+    app
+      .find(
+        app.ids.get("suggestion-list"),
+        (element) => element.tag === "strong",
+      )
+      .map((element) => element.textContent);
+  app.values.set("media.cache_readahead_limit", 3600);
+  app.ids.get("show-expert").listeners.change();
+  assert.ok(!names().includes("Video buffering ahead"));
+  app.values.delete("media.cache_readahead_limit");
+  app.ids.get("show-expert").listeners.change();
+  assert.ok(names().includes("Video buffering ahead"));
 });
 
 test("a partly failed batch keeps Undo for what changed and reset-all skips locked settings", () => {
@@ -555,10 +579,21 @@ test("catalog controls, sections and presets are consistent", () => {
       new Set(options.map(({ value }) => value)).size,
       options.length,
     );
-    assert.equal(
-      new Set(options.map(({ label }) => label)).size,
-      options.length,
-    );
+    if (item.control.unit) {
+      assert.ok(
+        options.every(({ label, value }) => !label && Number.isFinite(value)),
+        name,
+      );
+    } else {
+      assert.equal(
+        new Set(options.map(({ label }) => label)).size,
+        options.length,
+      );
+      assert.ok(
+        options.every(({ label }) => label),
+        name,
+      );
+    }
     assert.equal(
       new Set(options.map(({ value }) => kinds(value))).size,
       1,
