@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-16
+
+### Changed
+
+- Show the exact installed default (for example "5 (browser default)") in
+  preset previews and drop-downs instead of the words "Browser default".
+
 ## [0.3.0] - 2026-12-16
 
 ### Added

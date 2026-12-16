@@ -449,6 +449,19 @@ test("presets preview first, apply only selected changes, and undo together", ()
   assert.deepEqual(app.writes, []);
   const rows = app.previewRows();
   assert.ok(rows.length >= 3);
+  assert.ok(
+    app.find(
+      app.ids.get("preset-preview"),
+      (element) =>
+        element.textContent === "5 (browser default) → Larger cache (20)",
+    ).length === 1,
+  );
+  assert.ok(
+    app.find(
+      app.control("gfx.content.skia-font-cache-size"),
+      (element) => element.textContent === "Browser default (5)",
+    ).length === 1,
+  );
   const skip = rows[0].children[0];
   skip.checked = false;
   skip.listeners.change();

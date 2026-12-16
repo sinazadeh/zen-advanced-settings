@@ -69,9 +69,10 @@
   function currentLabel(name, item) {
     const state = stateOf(name);
     if (state.changed) return describeValue(item, state.current);
+    if (state.current === undefined) return "Browser default";
     return item.control.type === "toggle"
       ? `${describeValue(item, state.current)} (browser default)`
-      : "Browser default";
+      : `${state.current} (browser default)`;
   }
 
   function badge(text, className) {
@@ -137,7 +138,13 @@
     select.id = id;
     select.disabled = Boolean(blocked);
     const options = [
-      { key: "default", label: "Browser default" },
+      {
+        key: "default",
+        label:
+          state.installedDefault === undefined
+            ? "Browser default"
+            : `Browser default (${state.installedDefault})`,
+      },
       ...item.control.options.map((option, index) => ({
         key: String(index),
         label: option.label,
