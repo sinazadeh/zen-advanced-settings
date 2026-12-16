@@ -6,7 +6,6 @@
     <title>Advanced Settings</title>
     <link rel="stylesheet" href="settings.css" />
     <script src="catalog.js"></script>
-    <script src="presets.js"></script>
     <script src="settings.js" defer></script>
   </head>
   <body>
@@ -24,51 +23,52 @@
           Sample data: open Advanced Settings from Zen to see your profile.
         </p>
       </header>
-      <section class="card imports">
-        <h2>Compare a local preset</h2>
-        <p>
-          Optionally choose a public preset file. It is parsed locally, never
-          executed or uploaded, and is not saved. The selected source label is
-          not independently verified.
-        </p>
-        <div class="controls">
-          <label for="preset-source">Preset source</label>
-          <select id="preset-source">
-            <option>Betterfox</option>
-            <option>BetterZen</option>
-            <option>Securefox</option>
-            <option>Peskyfox</option>
-            <option>Smoothfox</option>
-          </select>
-          <input
-            id="preset-file"
-            type="file"
-            accept=".js,text/javascript,text/plain"
-          />
-          <button id="clear-presets" type="button">
-            Clear imported presets
-          </button>
-        </div>
-        <p id="preset-status" class="muted" role="status"></p>
-      </section>
       <div class="layout">
         <section class="card">
           <h2>Preferences</h2>
           <p>
-            Showing preferences with user values and the documented catalog.
-            Internal preferences may not have a verified explanation.
+            Showing every preference exposed by the browser. User overrides and
+            verified default differences appear first. Documented values are
+            visible by default; unknown values stay hidden until you reveal one
+            locally.
           </p>
-          <div class="controls">
-            <label for="search">Search preferences</label>
+          <div class="controls preference-controls">
+            <label for="search">Search</label>
             <input
               id="search"
               type="search"
-              placeholder="Search by name or explanation"
+              placeholder="Name, explanation, category, or source"
             />
+            <label for="status-filter">Priority</label>
+            <select id="status-filter">
+              <option value="all">All preferences</option>
+              <option value="user">User-set</option>
+              <option value="default-difference">
+                Installed default differs
+              </option>
+              <option value="recommended">Has recommendations</option>
+              <option value="documented">Documented</option>
+              <option value="unknown">Not individually verified</option>
+            </select>
+            <label for="category-filter">Category</label>
+            <select id="category-filter">
+              <option value="all">All categories</option>
+            </select>
             <button id="refresh" type="button">Refresh</button>
+          </div>
+          <div class="legend" aria-label="Preference status legend">
+            <span class="badge user">User-set</span>
+            <span class="badge changed"
+              >Default differs from Firefox reference</span
+            >
+            <span class="badge recommended">Recommended</span>
+            <span class="badge unverified">Unverified</span>
           </div>
           <p id="count" class="muted" role="status"></p>
           <div id="list" class="list"></div>
+          <button id="show-more" class="show-more" type="button" hidden>
+            Show more preferences
+          </button>
         </section>
         <aside class="card detail" aria-live="polite">
           <h2 id="detail-title">Select a preference</h2>

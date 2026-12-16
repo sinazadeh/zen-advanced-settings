@@ -1,6 +1,6 @@
 "use strict";
 
-/* global AdvancedSettingsCatalog, AdvancedSettingsFamilies, AdvancedSettingsPresets */
+/* global AdvancedSettingsCatalog, AdvancedSettingsFamilies */
 
 const catalog = AdvancedSettingsCatalog;
 const inZen = typeof Services !== "undefined";
@@ -12,13 +12,16 @@ const detail = document.getElementById("detail");
 const title = document.getElementById("detail-title");
 const search = document.getElementById("search");
 const count = document.getElementById("count");
+const statusFilter = document.getElementById("status-filter");
+const categoryFilter = document.getElementById("category-filter");
+const showMore = document.getElementById("show-more");
 let selected = null;
 let names = [];
 let revealed = false;
 let observer = null;
 let message = "";
-let importGeneration = 0;
-const importedPresets = new Map();
+let visibleLimit = 200;
+let metadataByName = new Map();
 
 const sample = new Map([
   ["browser.ctrlTab.sortByRecentlyUsed", true],
@@ -26,6 +29,12 @@ const sample = new Map([
   ["dom.security.https_only_mode", true],
   ["zen.urlbar.behavior", "floating-on-type"],
   ["browser.example.internal", "Private sample value"],
+]);
+const sampleDefaults = new Map([
+  ["browser.ctrlTab.sortByRecentlyUsed", false],
+  ["browser.menu.showViewImageInfo", false],
+  ["dom.security.https_only_mode", false],
+  ["zen.urlbar.behavior", "normal"],
 ]);
 
 for (const link of document.querySelectorAll(".source-link")) {
@@ -42,7 +51,7 @@ function node(tag, text, className) {
 }
 
 function readPref(name, defaults = false) {
-  if (!inZen) return defaults ? undefined : sample.get(name);
+  if (!inZen) return (defaults ? sampleDefaults : sample).get(name);
   const branch = defaults
     ? Services.prefs.getDefaultBranch("")
     : Services.prefs;
@@ -57,18 +66,86 @@ function format(value) {
   return value === undefined ? "Not available" : JSON.stringify(value);
 }
 
+function isUserSet(name) {
+  return inZen ? Services.prefs.prefHasUserValue(name) : sample.has(name);
+}
+
+function matchingFirefoxReference() {
+  return inZen && Services.appinfo.platformVersion.split(".")[0] === "162";
+}
+
+function installedDefaultDiffers(name, item) {
+  if (!item || !Object.hasOwn(item, "firefox162")) return false;
+  const installed = readPref(name, true);
+  return (
+    matchingFirefoxReference() &&
+    installed !== undefined &&
+    installed !== item.firefox162
+  );
+}
+
+function inferredCategory(name) {
+  if (name.startsWith("zen.")) return "Zen";
+  if (/^(privacy\.|security\.|dom\.security\.|permissions\.)/.test(name))
+    return "Privacy & security";
+  if (/^(network\.|captivedetect\.|doh-rollout\.)/.test(name)) return "Network";
+  if (/^(browser\.tabs\.|browser\.sessionstore\.)/.test(name)) return "Tabs";
+  if (/^(browser\.urlbar\.|browser\.search\.|keyword\.)/.test(name))
+    return "Search & address bar";
+  if (/^(browser\.newtab|browser\.startup|browser\.homepage)/.test(name))
+    return "Home & new tab";
+  if (/^(media\.|gfx\.|layers\.|webgl\.|image\.)/.test(name))
+    return "Media & graphics";
+  if (/^(extensions\.|xpinstall\.|plugin\.)/.test(name)) return "Extensions";
+  if (/^(services\.sync\.|identity\.|signon\.)/.test(name))
+    return "Accounts & sync";
+  if (/^(devtools\.|javascript\.options\.)/.test(name))
+    return "Developer tools";
+  if (/^accessibility\./.test(name)) return "Accessibility";
+  if (/^(print\.|browser\.download\.)/.test(name)) return "Files & printing";
+  if (/^(app\.update\.|services\.|toolkit\.|datareporting\.)/.test(name))
+    return "Browser services";
+  if (/^browser\./.test(name)) return "Browsing";
+  return "Other";
+}
+
+function createMetadata(name) {
+  const item = Object.hasOwn(catalog, name) ? catalog[name] : null;
+  const user = isUserSet(name);
+  const defaultDifference = installedDefaultDiffers(name, item);
+  const recommended = Boolean(item?.recommendations?.length);
+  return {
+    name,
+    item,
+    user,
+    defaultDifference,
+    recommended,
+    category: item?.category ?? inferredCategory(name),
+    categoryVerified: Boolean(item?.category),
+    rank: user ? 0 : defaultDifference ? 1 : recommended ? 2 : item ? 3 : 4,
+  };
+}
+
+function metadata(name) {
+  return metadataByName.get(name) ?? createMetadata(name);
+}
+
 function collect() {
-  const userNames = inZen
-    ? Services.prefs
-        .getChildList("")
-        .filter((name) => Services.prefs.prefHasUserValue(name))
+  const availableNames = inZen
+    ? Services.prefs.getChildList("")
     : [...sample.keys()];
-  const importedNames = [...importedPresets.values()].flatMap((values) => [
-    ...values.keys(),
-  ]);
-  names = [
-    ...new Set([...Object.keys(catalog), ...userNames, ...importedNames]),
-  ].sort();
+  names = [...new Set([...availableNames, ...Object.keys(catalog)])];
+  metadataByName = new Map(names.map((name) => [name, createMetadata(name)]));
+  names.sort((left, right) => {
+    const leftMeta = metadata(left);
+    const rightMeta = metadata(right);
+    return (
+      leftMeta.rank - rightMeta.rank ||
+      leftMeta.category.localeCompare(rightMeta.category) ||
+      left.localeCompare(right)
+    );
+  });
+  updateCategoryFilter();
   if (selected && !names.includes(selected)) {
     if (observer) Services.prefs.removeObserver(selected, observer);
     selected = null;
@@ -78,26 +155,108 @@ function collect() {
   }
 }
 
-function renderList() {
-  const query = search.value.trim().toLowerCase();
-  const matches = names.filter((name) => {
-    const item = Object.hasOwn(catalog, name) ? catalog[name] : null;
-    return `${name} ${item?.title ?? ""} ${item?.description ?? ""}`
-      .toLowerCase()
-      .includes(query);
+function updateCategoryFilter() {
+  const previous = categoryFilter.value || "all";
+  const categories = [
+    ...new Set(names.map((name) => metadata(name).category)),
+  ].sort((left, right) => left.localeCompare(right));
+  const all = node("option", "All categories");
+  all.value = "all";
+  const options = categories.map((category) => {
+    const option = node("option", category);
+    option.value = category;
+    return option;
   });
-  count.textContent = `${matches.length} preferences${matches.length > 200 ? "; showing the first 200" : ""}.`;
+  categoryFilter.replaceChildren(all, ...options);
+  categoryFilter.value = categories.includes(previous) ? previous : "all";
+}
+
+function matchesStatus(meta) {
+  switch (statusFilter.value) {
+    case "user":
+      return meta.user;
+    case "default-difference":
+      return meta.defaultDifference;
+    case "recommended":
+      return meta.recommended;
+    case "documented":
+      return Boolean(meta.item);
+    case "unknown":
+      return !meta.item;
+    default:
+      return true;
+  }
+}
+
+function filteredPreferences() {
+  const query = search.value.trim().toLowerCase();
+  return names.map(metadata).filter((meta) => {
+    const recommendations =
+      meta.item?.recommendations?.map(({ source }) => source).join(" ") ?? "";
+    const searchable = `${meta.name} ${meta.item?.title ?? ""} ${meta.item?.description ?? ""} ${meta.category} ${recommendations}`;
+    return (
+      searchable.toLowerCase().includes(query) &&
+      matchesStatus(meta) &&
+      (categoryFilter.value === "all" || meta.category === categoryFilter.value)
+    );
+  });
+}
+
+function badge(text, className) {
+  return node("span", text, `badge ${className}`);
+}
+
+function preferenceBadges(meta) {
+  const badges = [];
+  if (meta.user) badges.push(badge("User-set", "user"));
+  if (meta.defaultDifference)
+    badges.push(badge("Installed default differs", "changed"));
+  if (meta.recommended) badges.push(badge("Recommended", "recommended"));
+  if (!meta.item) badges.push(badge("Unverified", "unverified"));
+  return badges;
+}
+
+function priorityLabel(meta) {
+  if (meta.user) return "User-set";
+  if (meta.defaultDifference) return "Installed default differs";
+  if (meta.recommended) return "Recommended";
+  if (meta.item) return "Documented";
+  return "Other available";
+}
+
+function renderList() {
+  const matches = filteredPreferences();
+  const shown = matches.slice(0, visibleLimit);
+  count.textContent = `${matches.length} preferences${matches.length > shown.length ? `; showing ${shown.length}` : ""}. User-set preferences are listed first.`;
   list.replaceChildren();
-  for (const name of matches.slice(0, 200)) {
-    const item = Object.hasOwn(catalog, name) ? catalog[name] : null;
+  let lastGroup = null;
+  for (const meta of shown) {
+    const group = `${priorityLabel(meta)} · ${meta.category}`;
+    if (group !== lastGroup) {
+      list.append(node("h3", group, "category-heading"));
+      lastGroup = group;
+    }
     const button = node("button", undefined, "pref");
     button.type = "button";
-    button.setAttribute("aria-current", String(name === selected));
-    button.append(node("strong", item?.title ?? name));
-    if (item) button.append(node("span", name));
-    button.addEventListener("click", () => select(name));
+    button.setAttribute("aria-current", String(meta.name === selected));
+    button.append(node("strong", meta.item?.title ?? meta.name));
+    if (meta.item) button.append(node("span", meta.name, "pref-name"));
+    const badges = node("span", undefined, "badges");
+    badges.append(...preferenceBadges(meta));
+    button.append(badges);
+    if (meta.item) {
+      button.append(
+        node(
+          "span",
+          `Current ${format(readPref(meta.name))} · Installed default ${format(readPref(meta.name, true))}`,
+          "pref-summary",
+        ),
+      );
+    }
+    button.addEventListener("click", () => select(meta.name));
     list.append(button);
   }
+  showMore.hidden = shown.length === matches.length;
 }
 
 function addField(dl, label, value) {
@@ -110,12 +269,16 @@ function renderDetail() {
     title.textContent = "Select a preference";
     return;
   }
-  const item = Object.hasOwn(catalog, selected) ? catalog[selected] : null;
+  const meta = metadata(selected);
+  const { item } = meta;
   const family = AdvancedSettingsFamilies.find(({ pattern }) =>
     pattern.test(selected),
   );
   title.textContent = item?.title ?? selected;
   detail.append(node("p", selected, "muted"));
+  const badges = node("div", undefined, "badges");
+  badges.append(...preferenceBadges(meta));
+  detail.append(badges);
   detail.append(
     node(
       "p",
@@ -125,54 +288,68 @@ function renderDetail() {
           : "No verified explanation is available yet. This may be browser, extension, account, or profile state."),
     ),
   );
+  if (!meta.categoryVerified) {
+    detail.append(
+      node(
+        "p",
+        `Automatically grouped under ${meta.category}; this category is unverified.`,
+        "muted",
+      ),
+    );
+  }
   if (item?.warning) detail.append(node("p", item.warning, "warning"));
   const dl = node("dl");
   if (item) {
-    addField(dl, "Current value", format(readPref(selected)));
-    addField(dl, "Installed Zen default", format(readPref(selected, true)));
+    addField(
+      dl,
+      meta.user ? "Current value (user-set)" : "Current value",
+      format(readPref(selected)),
+    );
+    addField(
+      dl,
+      `Installed default (Firefox platform ${inZen ? Services.appinfo.platformVersion : "sample"})`,
+      format(readPref(selected, true)),
+    );
     if (Object.hasOwn(item, "firefox162")) {
       addField(dl, "Firefox 162 release default", format(item.firefox162));
       const currentDefault = readPref(selected, true);
-      const matchingVersion =
-        inZen && Services.appinfo.platformVersion.split(".")[0] === "162";
       addField(
         dl,
-        "Zen comparison",
-        matchingVersion && currentDefault !== undefined
+        "Installed default comparison",
+        matchingFirefoxReference() && currentDefault !== undefined
           ? currentDefault === item.firefox162
-            ? "Same as the Firefox 162 release default."
-            : "Different from the Firefox 162 release default; the cause is not established."
-          : "Not determined: Firefox and Zen versions and platform defaults can differ.",
+            ? "Same as the Firefox 162 release reference."
+            : "Different from the Firefox 162 release reference; whether Zen, platform, or another build choice caused this is not established."
+          : "Not determined: the installed Firefox platform and the Firefox 162 reference do not match, or no installed default is available.",
       );
     } else {
-      addField(dl, "Firefox default / Zen modification", "Not verified");
+      addField(dl, "Firefox release default", "Not verified");
     }
     for (const recommendation of item.recommendations ?? []) {
-      addField(dl, recommendation.source, format(recommendation.value));
-    }
-    if (!item.recommendations?.length) {
-      addField(dl, "Preset recommendations", "Not verified");
-    }
-  } else {
-    addField(
-      dl,
-      "Current value",
-      revealed ? format(readPref(selected)) : "Hidden for privacy",
-    );
-    addField(dl, "Defaults and recommendations", "Not verified");
-  }
-  for (const [source, values] of importedPresets) {
-    for (const [option, value] of values.get(selected) ?? []) {
       addField(
         dl,
-        `Imported ${source}${option ? `: ${option}` : ""} (unverified)`,
-        format(value),
+        `${recommendation.source} recommendation`,
+        format(recommendation.value),
       );
     }
+    if (!item.recommendations?.length) {
+      addField(dl, "Curated preset recommendations", "Not verified");
+    }
+  } else if (revealed) {
+    addField(dl, "Current value (unverified)", format(readPref(selected)));
+    addField(
+      dl,
+      "Installed default (unverified)",
+      format(readPref(selected, true)),
+    );
+    addField(dl, "Firefox defaults and recommendations", "Not verified");
+  } else {
+    addField(dl, "Current and installed default values", "Hidden for privacy");
+    addField(dl, "Firefox defaults and recommendations", "Not verified");
   }
   detail.append(dl);
   if (!item && !revealed) {
-    const button = node("button", "Reveal value locally");
+    const button = node("button", "Reveal current and default values locally");
     button.type = "button";
     button.addEventListener("click", () => {
       revealed = true;
@@ -211,6 +388,8 @@ function renderDetail() {
           message =
             "Could not change this preference. Check browser configuration.";
         }
+        collect();
+        renderList();
         renderDetail();
       });
       detail.append(button);
@@ -260,7 +439,11 @@ function select(name) {
   if (inZen) {
     observer = {
       observe(_subject, _topic, changed) {
-        if (changed === selected) renderDetail();
+        if (changed === selected) {
+          collect();
+          renderList();
+          renderDetail();
+        }
       },
     };
     Services.prefs.addObserver(selected, observer);
@@ -269,52 +452,21 @@ function select(name) {
   renderDetail();
 }
 
-search.addEventListener("input", renderList);
+function resetList() {
+  visibleLimit = 200;
+  renderList();
+}
+
+search.addEventListener("input", resetList);
+statusFilter.addEventListener("change", resetList);
+categoryFilter.addEventListener("change", resetList);
+showMore.addEventListener("click", () => {
+  visibleLimit += 200;
+  renderList();
+});
 document.getElementById("refresh").addEventListener("click", () => {
   collect();
-  renderList();
-  renderDetail();
-});
-const presetFile = document.getElementById("preset-file");
-const presetStatus = document.getElementById("preset-status");
-presetFile.addEventListener("change", async () => {
-  const [file] = presetFile.files;
-  const source = document.getElementById("preset-source").value;
-  const generation = ++importGeneration;
-  presetFile.value = "";
-  if (!file) return;
-  if (file.size > 1024 * 1024) {
-    presetStatus.textContent =
-      "Could not import: the file is larger than 1 MB.";
-    return;
-  }
-  try {
-    const text = await file.text();
-    if (generation !== importGeneration) return;
-    const result = AdvancedSettingsPresets.parse(text, source === "Smoothfox");
-    if (result.values.size === 0) {
-      presetStatus.textContent =
-        "Could not import: no supported active preferences were found.";
-      return;
-    }
-    importedPresets.set(source, result.values);
-    presetStatus.textContent = `Imported ${source}: ${result.values.size} preferences${result.ignored ? `; ${result.ignored} unsupported entries ignored` : ""}. Source and version are not verified.`;
-    collect();
-    renderList();
-    renderDetail();
-  } catch {
-    console.error(
-      "[Advanced Settings] Could not read or parse the selected preset",
-    );
-    presetStatus.textContent = "Could not read or parse the selected preset.";
-  }
-});
-document.getElementById("clear-presets").addEventListener("click", () => {
-  importGeneration++;
-  importedPresets.clear();
-  presetStatus.textContent = "Imported presets cleared.";
-  collect();
-  renderList();
+  resetList();
   renderDetail();
 });
 window.addEventListener("unload", () => {

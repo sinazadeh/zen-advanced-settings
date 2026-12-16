@@ -12,16 +12,17 @@ Starry-AXQG for its Fluent and ZenUI icons and related features.
 
 ## What it does
 
-- Lists preferences with user values and a small catalog of documented
-  preferences; search by name or explanation. Some browser-maintained
-  preference families have general notes, labeled as not individually verified.
+- Lists every preference exposed by the running browser, with user-set values
+  first and verified installed-default differences next. Search and filter by
+  status, category, explanation, or recommendation source.
+- Groups documented entries by curated categories and other entries by clearly
+  labeled, unverified namespace categories. Some browser-maintained preference
+  families have general notes, labeled as not individually verified.
 - Shows verified explanations and, where available, Firefox 162 release
   defaults, the installed Zen default, and source-specific recommendations.
 - Shows selected Betterfox, BetterZen, Securefox, Peskyfox, and Smoothfox
   values, pinned to [Betterfox revision 067172a](https://github.com/yokoffing/Betterfox/tree/067172a4b0dc90e78e5b8b94d9abfe6430c6a7be).
   Smoothfox contains alternatives, not a single universal recommendation.
-- Optionally compares more preferences from locally selected preset files.
-  Imports remain in memory, are never executed, and do not change preferences.
 - Allows confirmed changes or reset for documented Boolean preferences only.
   Changes are opt-in and affect the browser profile.
 
@@ -34,7 +35,8 @@ and bulk application of presets are intentionally unavailable.
 
 The mod queries preferences in the running browser; it does not read or
 write `prefs.js` directly, upload data, or save a copy of the profile.
-Uncataloged values are hidden until you reveal them locally. Preference
+Documented values are shown in the list and detail view. Uncataloged current
+and default values are hidden until you reveal them locally. Preference
 names can themselves contain personal information. Review consequences
 before changing anything: privacy and security changes may break sites.
 Browser preferences remain changed if the mod is disabled or removed.
@@ -43,17 +45,6 @@ An installed Zen default is not necessarily a Zen-specific modification.
 Firefox defaults are version-, platform-, and edition-dependent; comparisons
 are labeled with their source version. An unavailable or unverified value is
 not treated as a recommendation.
-
-### Compare additional presets
-
-Download a preset from the source links below, select its source in
-**Compare a local preset**, and choose the file. The source name and version
-are based on your selection and are not independently verified. Imports are
-cleared when the page closes. Only active `user_pref` calls containing a
-Boolean, 32-bit integer, or JSON-compatible string literal are read;
-unsupported lines beginning with `user_pref` are counted and skipped. Smoothfox
-option headings keep alternative configurations separate. No preset is
-applied automatically.
 
 ## Install
 

@@ -7,17 +7,16 @@ const catalog = await readFile(
   new URL("../advanced-settings/catalog.js", import.meta.url),
   "utf8",
 );
-const presets = await readFile(
-  new URL("../advanced-settings/presets.js", import.meta.url),
-  "utf8",
-);
 const page = await readFile(
   new URL("../advanced-settings/settings.js", import.meta.url),
   "utf8",
 );
 
 function setup() {
-  const defaults = new Map([["browser.ctrlTab.sortByRecentlyUsed", false]]);
+  const defaults = new Map([
+    ["browser.ctrlTab.sortByRecentlyUsed", false],
+    ["accessibility.typeaheadfind", true],
+  ]);
   const values = new Map([
     ["browser.ctrlTab.sortByRecentlyUsed", true],
     ["example.private", "<private value>"],
@@ -56,15 +55,16 @@ function setup() {
       "detail-title",
       "search",
       "count",
+      "status-filter",
+      "category-filter",
+      "show-more",
       "refresh",
       "sample-note",
-      "preset-file",
-      "preset-source",
-      "preset-status",
-      "clear-presets",
     ].map((id) => [id, makeNode("div")]),
   );
   ids.get("search").value = "";
+  ids.get("status-filter").value = "all";
+  ids.get("category-filter").value = "all";
   const type = (map, name) =>
     !map.has(name)
       ? 0
@@ -91,7 +91,7 @@ function setup() {
     PREF_BOOL: 128,
     PREF_INT: 64,
     PREF_STRING: 32,
-    getChildList: () => [...values.keys()],
+    getChildList: () => [...new Set([...defaults.keys(), ...values.keys()])],
     prefHasUserValue: (name) => values.has(name),
     prefIsLocked: (name) => locked.has(name),
     getDefaultBranch: () => branch(defaults),
@@ -122,7 +122,7 @@ function setup() {
     },
     console,
   });
-  vm.runInContext(`${catalog}\n${presets}\n${page}`, context);
+  vm.runInContext(`${catalog}\n${page}`, context);
   const text = (element) =>
     [
       element.textContent,
@@ -139,6 +139,7 @@ function setup() {
     ids,
     buttons,
     text: () => text(ids.get("detail")),
+    listText: () => text(ids.get("list")),
     select: (name) =>
       vm.runInContext(`select(${JSON.stringify(name)})`, context),
     refreshDetail: () => vm.runInContext("renderDetail()", context),
@@ -165,97 +166,24 @@ test("unknown preference values stay hidden until explicitly revealed", () => {
   assert.ok(app.text().includes("Hidden for privacy"));
 });
 
-test("preset parser ignores comments and code, preserves types, and separates Smoothfox choices", () => {
-  const parser = vm.runInNewContext(`${presets}\nAdvancedSettingsPresets;`);
-  const ordinary = parser.parse(`
-    // user_pref("example.ignored", true);
-    /*
-    user_pref("example.comment", true);
-    */
-    user_pref("example.bool", true); // an active preference
-    user_pref("example.text", "https://example.test/a");
-    user_pref("example.integer", -12);
-    user_pref("example.bool", false);
-    user_pref("example.invalid", dangerous());
-    user_pref("example.invalid.name\\n", true);
-  `);
-  assert.equal(ordinary.values.get("example.bool").get(""), false);
-  assert.equal(
-    ordinary.values.get("example.text").get(""),
-    "https://example.test/a",
-  );
-  assert.equal(ordinary.values.get("example.integer").get(""), -12);
-  assert.equal(ordinary.values.has("example.comment"), false);
-  assert.equal(ordinary.ignored, 2);
-  const limits = parser.parse(`
-    user_pref("example.min", -2147483648);
-    user_pref("example.max", 2147483647);
-    user_pref("example.large", 2147483648);
-    user_pref("example.escaped", "quoted \\"text\\" and \\\\ slash");
-  `);
-  assert.equal(limits.values.get("example.min").get(""), -2147483648);
-  assert.equal(limits.values.get("example.max").get(""), 2147483647);
-  assert.equal(
-    limits.values.get("example.escaped").get(""),
-    'quoted "text" and \\ slash',
-  );
-  assert.equal(limits.ignored, 1);
-  const smooth = parser.parse(
-    `
-    /*
-     * OPTION: FIRST
-     */
-    user_pref("example.scroll", 10);
-    /*
-     * OPTION: SECOND
-     */
-    user_pref("example.scroll", 20);
-  `,
-    true,
-  );
-  assert.equal(smooth.values.get("example.scroll").get("FIRST"), 10);
-  assert.equal(smooth.values.get("example.scroll").get("SECOND"), 20);
-  assert.throws(() => parser.parse("/* unfinished"), /Unterminated/);
-});
-
-test("local imports do not execute or write preferences and clearing cancels pending reads", async () => {
+test("available preferences are categorized and user values are prioritized", () => {
   const app = setup();
-  const source = app.ids.get("preset-source");
-  const input = app.ids.get("preset-file");
-  source.value = "Betterfox";
-  input.files = [
-    {
-      size: 100,
-      text: async () => `
-        globalThis.executed = true;
-        user_pref("example.imported", true);
-      `,
-    },
-  ];
-  await input.listeners.change();
-  app.select("example.imported");
-  assert.ok(app.text().includes("Imported Betterfox (unverified)"));
-  assert.equal(app.context.executed, undefined);
-  assert.deepEqual(app.writes, []);
-  app.ids.get("clear-presets").listeners.click();
-  assert.equal(app.ids.get("detail-title").textContent, "Select a preference");
-
-  let finish;
-  input.files = [
-    {
-      size: 100,
-      text: () => new Promise((resolve) => (finish = resolve)),
-    },
-  ];
-  const pending = input.listeners.change();
-  app.ids.get("clear-presets").listeners.click();
-  finish('user_pref("example.late", true);');
-  await pending;
-  assert.equal(
-    app.ids.get("preset-status").textContent,
-    "Imported presets cleared.",
+  const listText = app.listText();
+  assert.ok(listText.includes("User-set"));
+  assert.ok(listText.some((text) => text.includes("Browsing")));
+  assert.ok(listText.some((text) => text.includes("Browser services")));
+  assert.ok(listText.includes("Recommended"));
+  assert.ok(listText.includes("Installed default differs"));
+  assert.match(app.ids.get("list").children[0].textContent, /^User-set/);
+  assert.match(
+    app.ids.get("count").textContent,
+    /User-set preferences are listed first/,
   );
-  assert.deepEqual(app.writes, []);
+
+  app.ids.get("status-filter").value = "documented";
+  app.ids.get("status-filter").listeners.change();
+  assert.ok(!app.listText().includes("example.private"));
+  assert.ok(app.listText().includes("Ctrl+Tab order"));
 });
 
 test("documented Boolean writes require confirmation and an active unlocked mod", () => {

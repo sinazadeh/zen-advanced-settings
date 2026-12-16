@@ -56,9 +56,6 @@ button {
   color: var(--muted);
   max-width: 850px;
 }
-.imports {
-  margin-bottom: 20px;
-}
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
@@ -85,13 +82,47 @@ button {
 .controls label {
   width: 100%;
 }
-input {
+input,
+select {
   flex: 1;
   min-width: 150px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--raised);
   padding: 8px;
+}
+.preference-controls {
+  display: grid;
+  grid-template-columns:
+    minmax(180px, 2fr) minmax(150px, 1fr) minmax(150px, 1fr)
+    auto;
+}
+.preference-controls label {
+  width: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+.preference-controls label:nth-of-type(1) {
+  grid-column: 1;
+}
+.preference-controls label:nth-of-type(2) {
+  grid-column: 2;
+}
+.preference-controls label:nth-of-type(3) {
+  grid-column: 3;
+}
+.preference-controls input {
+  grid-column: 1;
+}
+.preference-controls #status-filter {
+  grid-column: 2;
+}
+.preference-controls #category-filter {
+  grid-column: 3;
+}
+.preference-controls #refresh {
+  grid-column: 4;
+  grid-row: 2;
 }
 button {
   border: 1px solid var(--border);
@@ -109,6 +140,14 @@ footer {
 .list {
   display: grid;
 }
+.category-heading {
+  margin: 18px 0 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
 .pref {
   display: block;
   width: 100%;
@@ -121,12 +160,52 @@ footer {
   overflow-wrap: anywhere;
 }
 .pref strong,
-.pref span {
+.pref .pref-name,
+.pref .pref-summary {
   display: block;
 }
-.pref span {
+.pref .pref-name,
+.pref .pref-summary {
   color: var(--muted);
   font-size: 12px;
+}
+.pref .pref-summary {
+  margin-top: 4px;
+}
+.badges,
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.legend {
+  margin-top: 12px;
+}
+.badge {
+  display: inline-block;
+  width: fit-content;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 1px 7px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.badge.user {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.badge.changed {
+  color: #c26b1b;
+  border-color: currentColor;
+}
+.badge.recommended {
+  color: #26805a;
+  border-color: currentColor;
+}
+.show-more {
+  width: 100%;
+  margin-top: 12px;
 }
 .pref[aria-current="true"] strong {
   color: var(--accent);
@@ -171,5 +250,11 @@ pre {
   .detail {
     position: static;
     grid-row: 1;
+  }
+  .preference-controls {
+    display: flex;
+  }
+  .preference-controls label {
+    width: 100%;
   }
 }
