@@ -8,23 +8,82 @@
     <script src="catalog.js"></script>
     <script src="zen-defaults.js"></script>
     <script src="settings.js" defer></script>
+    <script src="quick.js" defer></script>
   </head>
   <body>
     <main class="page">
       <header class="intro">
         <h1>Advanced Settings</h1>
         <p>
-          Explore browser preferences and compare documented recommendations.
+          A short list of browser settings you can change safely, with plain
+          explanations. Everything else stays under All preferences.
         </p>
         <p class="notice">
-          Preference names and values can contain personal information. Nothing
-          on this page is uploaded or saved by this mod.
+          Changes apply immediately and can be undone. Preference names and
+          values can contain personal information; nothing on this page is
+          uploaded or saved by this mod.
         </p>
         <p id="sample-note" class="notice" hidden>
           Sample data: open Advanced Settings from Zen to see your profile.
         </p>
+        <nav class="view-tabs" aria-label="Views">
+          <button id="tab-settings" type="button" aria-current="true">
+            Settings
+          </button>
+          <button id="tab-all" type="button" aria-current="false">
+            All preferences
+          </button>
+        </nav>
       </header>
-      <div class="layout">
+      <div id="status-bar" class="status-bar" role="status" hidden>
+        <span id="status-text"></span>
+        <button id="undo" type="button" hidden>Undo</button>
+      </div>
+      <section id="quick-view" class="quick-view">
+        <div class="card">
+          <div class="controls quick-controls">
+            <label class="filter search-filter" for="quick-search">
+              <span>Search settings</span>
+              <input
+                id="quick-search"
+                type="search"
+                placeholder="For example: memory, tabs, privacy"
+              />
+            </label>
+            <label class="check" for="show-expert">
+              <input id="show-expert" type="checkbox" />
+              <span>Show expert settings</span>
+            </label>
+            <button id="reset-all" type="button">
+              Reset changed settings to defaults
+            </button>
+          </div>
+        </div>
+        <section id="suggestions" class="card" hidden>
+          <h2>Worth a look</h2>
+          <p>
+            Performance settings suggested by Betterfox that your browser does
+            not use yet.
+          </p>
+          <div id="suggestion-list"></div>
+        </section>
+        <section class="card">
+          <h2>Presets</h2>
+          <p>
+            Groups of settings you can apply together. You always see a preview
+            first, and can undo.
+          </p>
+          <div id="preset-list" class="preset-list"></div>
+          <div id="preset-preview" class="preset-preview" hidden></div>
+        </section>
+        <div id="quick-sections"></div>
+        <p id="quick-empty" class="card" hidden>
+          No settings match. Try different words, or
+          <button id="search-all" type="button">search all preferences</button>
+          .
+        </p>
+      </section>
+      <div id="all-view" class="layout" hidden>
         <section class="card">
           <h2>Preferences</h2>
           <p>
@@ -105,6 +164,13 @@
             target="_blank"
             rel="noopener noreferrer"
             >Betterfox</a
+          >,
+          <a
+            class="source-link"
+            href="https://github.com/yokoffing/Betterfox/blob/067172a4b0dc90e78e5b8b94d9abfe6430c6a7be/Fastfox.js"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Betterfox Fastfox</a
           >
           and
           <a

@@ -14,6 +14,7 @@
     .href;
   const sources = new Set([
     "https://github.com/yokoffing/Betterfox/tree/067172a4b0dc90e78e5b8b94d9abfe6430c6a7be",
+    "https://github.com/yokoffing/Betterfox/blob/067172a4b0dc90e78e5b8b94d9abfe6430c6a7be/Fastfox.js",
     "https://github.com/mozilla-firefox/firefox/blob/FIREFOX_162_0_RELEASE/browser/app/profile/firefox.js",
     "https://github.com/zen-browser/desktop/tree/1.26b/prefs",
   ]);

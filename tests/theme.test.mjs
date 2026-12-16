@@ -34,6 +34,7 @@ test("theme.json points at files that exist", async () => {
     "settings.html",
     "settings.css",
     "settings.js",
+    "quick.js",
   ]) {
     await access(new URL(`advanced-settings/${file}`, ROOT));
   }

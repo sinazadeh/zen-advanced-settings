@@ -29,7 +29,6 @@ let selected = null;
 let names = [];
 let revealed = false;
 let observer = null;
-let message = "";
 let visibleLimit = 200;
 let metadataByName = new Map();
 
@@ -78,6 +77,135 @@ function readPref(name, defaults = false) {
 
 function format(value) {
   return value === undefined ? "Not available" : JSON.stringify(value);
+}
+
+function prefKind(value) {
+  if (typeof value === "boolean") return "bool";
+  if (Number.isInteger(value)) return "int";
+  if (typeof value === "string") return "string";
+  return null;
+}
+
+function writePref(name, value) {
+  const kind = prefKind(value);
+  const type = Services.prefs.getPrefType(name);
+  const existing =
+    type === Services.prefs.PREF_BOOL
+      ? "bool"
+      : type === Services.prefs.PREF_INT
+        ? "int"
+        : type === Services.prefs.PREF_STRING
+          ? "string"
+          : null;
+  if (!kind || (existing && existing !== kind)) {
+    throw new Error(`Unsupported value type for ${name}`);
+  }
+  if (kind === "bool") Services.prefs.setBoolPref(name, value);
+  else if (kind === "int") Services.prefs.setIntPref(name, value);
+  else Services.prefs.setStringPref(name, value);
+}
+
+// Why a preference cannot be changed right now, or "" when it can.
+function writeBlockedReason(name) {
+  if (!inZen) return "Sample data cannot be changed.";
+  if (!isActive()) return "Re-enable Advanced Settings to make changes.";
+  try {
+    if (Services.prefs.prefIsLocked(name)) {
+      return "Locked by your browser configuration.";
+    }
+  } catch {
+    return "This preference cannot be checked.";
+  }
+  return "";
+}
+
+// The most recent change, kept in memory only so it can be undone.
+let lastChange = null;
+let statusMessage = null;
+const changeListeners = new Set();
+
+function renderStatus() {
+  const bar = document.getElementById("status-bar");
+  if (!bar) return;
+  bar.hidden = !statusMessage;
+  bar.className = `status-bar ${statusMessage?.kind ?? ""}`;
+  document.getElementById("status-text").textContent =
+    statusMessage?.text ?? "";
+  document.getElementById("undo").hidden = !(
+    lastChange && statusMessage?.undoable
+  );
+}
+
+function notifyChanged() {
+  collect();
+  renderList();
+  renderDetail();
+  renderStatus();
+  for (const listener of changeListeners) listener();
+}
+
+// Each change is { name, value } or { name, reset: true }. Changes that cannot
+// be made are skipped and reported; the rest are applied and can be undone
+// together.
+function applyChanges(label, changes) {
+  const snapshots = [];
+  const failed = [];
+  let reason = "";
+  for (const change of changes) {
+    const blocked = writeBlockedReason(change.name);
+    if (blocked) {
+      failed.push(change.name);
+      reason ||= blocked;
+      continue;
+    }
+    const hadValue = hasProfileValue(change.name);
+    const snapshot = {
+      name: change.name,
+      hadValue,
+      value: hadValue ? readPref(change.name) : undefined,
+    };
+    try {
+      if (change.reset) Services.prefs.clearUserPref(change.name);
+      else writePref(change.name, change.value);
+      snapshots.push(snapshot);
+    } catch (error) {
+      console.error("[Advanced Settings] Could not change preference", error);
+      failed.push(change.name);
+      reason ||= "Check the browser configuration.";
+    }
+  }
+  if (snapshots.length) lastChange = { label, snapshots };
+  const undoable = snapshots.length > 0;
+  statusMessage = failed.length
+    ? {
+        kind: "error",
+        undoable,
+        text: `${undoable ? `${label}, but could not change` : "Could not change"} ${failed.length === 1 ? "1 setting" : `${failed.length} settings`}. ${reason}`,
+      }
+    : { kind: "info", undoable, text: label };
+  notifyChanged();
+  return { applied: snapshots.length, failed };
+}
+
+function undoLastChange() {
+  if (!lastChange) return;
+  const { label, snapshots } = lastChange;
+  lastChange = null;
+  let failures = 0;
+  for (const snapshot of [...snapshots].reverse()) {
+    try {
+      if (writeBlockedReason(snapshot.name)) throw new Error("Blocked");
+      if (snapshot.hadValue) writePref(snapshot.name, snapshot.value);
+      else Services.prefs.clearUserPref(snapshot.name);
+    } catch (error) {
+      console.error("[Advanced Settings] Could not undo preference", error);
+      failures++;
+    }
+  }
+  statusMessage = failures
+    ? { kind: "error", text: `Could not undo ${failures} setting(s).` }
+    : { kind: "info", text: `Undid: ${label}` };
+  notifyChanged();
 }
 
 function hasProfileValue(name) {
@@ -233,7 +361,6 @@ function collect() {
     stopObserving();
     selected = null;
     revealed = false;
-    message = "";
   }
 }
 
@@ -549,28 +676,13 @@ function renderDetail() {
       );
     } else {
       const current = readPref(selected);
+      const name = selected;
       const button = node("button", `Set to ${!current}`);
       button.type = "button";
       button.addEventListener("click", () => {
-        if (!isActive()) {
-          renderDetail();
-          return;
-        }
-        if (!window.confirm(`Change ${selected} to ${!current}?`)) return;
-        try {
-          Services.prefs.setBoolPref(selected, !current);
-          message = "Preference changed.";
-        } catch (error) {
-          console.error(
-            "[Advanced Settings] Could not change preference",
-            error,
-          );
-          message =
-            "Could not change this preference. Check browser configuration.";
-        }
-        collect();
-        renderList();
-        renderDetail();
+        applyChanges(`Changed “${item.title}”`, [
+          { name, value: !readPref(name) },
+        ]);
       });
       detail.append(button);
       if (Services.prefs.prefHasUserValue(selected)) {
@@ -583,32 +695,12 @@ function renderDetail() {
         );
         reset.type = "button";
         reset.addEventListener("click", () => {
-          if (!isActive()) {
-            renderDetail();
-            return;
-          }
-          if (!window.confirm(`Reset ${selected} to its browser default?`))
-            return;
-          try {
-            Services.prefs.clearUserPref(selected);
-            message = "Preference reset.";
-          } catch (error) {
-            console.error(
-              "[Advanced Settings] Could not reset preference",
-              error,
-            );
-            message =
-              "Could not reset this preference. Check browser configuration.";
-          }
-          collect();
-          renderList();
-          renderDetail();
+          applyChanges(`Reset “${item.title}”`, [{ name, reset: true }]);
         });
         detail.append(reset);
       }
     }
   }
-  if (message) detail.append(node("p", message, "warning"));
 }
 
 function stopObserving() {
@@ -625,7 +717,6 @@ function select(name) {
   stopObserving();
   selected = name;
   revealed = false;
-  message = "";
   renderList();
   renderDetail();
   if (inZen) {
@@ -663,6 +754,7 @@ document.getElementById("refresh").addEventListener("click", () => {
   resetList();
   renderDetail();
 });
+document.getElementById("undo").addEventListener("click", undoLastChange);
 window.addEventListener("unload", () => {
   stopObserving();
 });

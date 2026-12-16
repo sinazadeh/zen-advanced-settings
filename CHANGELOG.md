@@ -2,6 +2,28 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-16
+
+### Added
+
+- Add a Settings view as the default page: a short, plain-language list of
+  catalogued settings with switches and drop-downs, led by Performance, with
+  expert settings hidden until requested and unavailable settings omitted.
+- Add about a dozen performance settings from Betterfox Fastfox (tab
+  unloading, closed-tab history, font and canvas caches, video buffering,
+  image decoding, DNS caching, connection limits) and two Zen animation
+  toggles whose descriptions are marked as unverified.
+- Add previewed presets (Faster browsing, Save memory, Stronger privacy) and a
+  Worth a look list of unmet performance suggestions.
+- Add Undo for the last change or preset, kept in memory only.
+
+### Changed
+
+- Apply changes immediately instead of asking for confirmation each time;
+  values are type-checked, and Boolean and named-choice preferences are
+  supported for catalogued entries. The previous explorer is now the All
+  preferences view.
+
 ## [0.2.1] - 2026-12-16
 
 ### Fixed

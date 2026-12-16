@@ -7,8 +7,19 @@ description: Advanced Settings loader, browser preference privacy and sourced co
 
 `advanced-settings.uc.js` opens the chrome-privileged page and hooks Sine's
 gear. It has its own Sine identity and unloads its menu and event hooks.
-`advanced-settings/settings.js` lists user-valued prefs plus the curated
-catalog; outside Zen it uses fictional sample data.
+`advanced-settings/settings.js` is the All preferences view (user-valued prefs
+plus the curated catalog; fictional sample data outside Zen) and owns the one
+write path, `applyChanges`/`undoLastChange`. `advanced-settings/quick.js` is the
+default Settings view built from catalog entries that have a `control`.
+
+A catalog entry gets a Settings control only with `section`, `group`, `tier`
+(`expert` is hidden by default), `risk` and `control` (`toggle`, or `choice`
+with options besides the always-offered browser default); see the comment at
+the top of `catalog.js`. Preset values must be valid options. Performance
+descriptions follow Betterfox Fastfox at the pinned revision; use
+`evidence: "name"` when only a name or published Zen default supports the
+description. Every write goes through `applyChanges`: it checks type, lock and
+activity, snapshots the old value for Undo (memory only) and never prompts.
 
 Preference names and values can contain personal data. Never copy a profile
 or its identifiers into source, logs, tests, or web requests. Unknown values
@@ -22,14 +33,13 @@ entries use the revision cited in README; Smoothfox options are alternatives,
 not one preset. Firefox defaults must be labeled by version and edition,
 and comparing them to Zen must not imply a proven cause.
 
-`presets.js` parses optional locally selected files without evaluating
-JavaScript or saving data. Keep imported source labels explicitly unverified,
-retain Smoothfox's alternative headings, and report ignored syntax. Treat
-imported names and values as untrusted. Never fetch a preset automatically or
-send profile preferences to an external service.
+`AdvancedSettingsPresets` in `catalog.js` are built-in bundles of catalogued
+entries; there is no importer. Smoothfox options stay alternatives, never a
+preset. Never fetch a preset automatically or send profile preferences to an
+external service.
 
-Only documented Boolean prefs have controls. A user must explicitly confirm
-changes or resets; respect locked prefs, report failures and never apply a
-preset automatically. Browser preferences persist after unload. Validate
+Only catalogued prefs with a `control` can be changed, and presets never apply
+without a preview. Respect locked prefs and report failures. Browser
+preferences persist after unload. Validate
 with Node tests and a separate, disposable Zen profile; never test writes
 against the user's real profile.

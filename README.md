@@ -4,6 +4,24 @@ A Sine mod for exploring preferences in your current Zen profile.
 
 ## What it does
 
+- **Settings view (default):** a short list of vetted settings with
+  plain-language explanations and a switch or drop-down for each, grouped by
+  topic and led by **Performance** (memory and tabs, page loading and graphics,
+  network, animations), then privacy, browsing and appearance. Expert settings
+  are hidden until you ask for them, settings that do not exist in your Zen
+  version (or platform) are not shown, and each shows trade-off notes and a
+  details section with the current value, the installed default and sourced
+  suggestions.
+- **Instant changes with Undo:** toggles and choices apply immediately and the
+  last change (or preset) can be undone from the bar at the top. Undo is kept
+  in memory only. **Reset** restores a setting to the browser default.
+- **Presets:** _Faster browsing_, _Save memory_ and _Stronger privacy_. Each is
+  previewed row by row (current value → new value); untick what you do not
+  want, then apply. Nothing is applied automatically.
+- **Worth a look:** performance suggestions from Betterfox Fastfox that your
+  browser does not use yet.
+- **All preferences view:** the original explorer for every preference exposed
+  by the running browser.
 - Lists every preference exposed by the running browser, with profile values
   that differ from installed defaults first. Search and filter by status,
   category, explanation, or recommendation source.
@@ -24,13 +42,17 @@ A Sine mod for exploring preferences in your current Zen profile.
 - Shows selected Betterfox, BetterZen, Securefox, Peskyfox, and Smoothfox
   values, pinned to [Betterfox revision 067172a](https://github.com/yokoffing/Betterfox/tree/067172a4b0dc90e78e5b8b94d9abfe6430c6a7be).
   Smoothfox contains alternatives, not a single universal recommendation.
-- Allows confirmed changes or reset for documented Boolean preferences only.
-  Changes are opt-in and affect the browser profile.
+- Allows changes or reset for catalogued preferences only (Boolean switches
+  and named choices; values are type-checked and locked preferences are
+  refused). Changes are opt-in, apply immediately, can be undone, and affect
+  the browser profile.
 
 This is an initial catalog, **not an explanation of every preference**.
-Unverified entries are explicitly marked. Some preferences are internal,
-profile-specific, or owned by extensions and other mods; arbitrary editing
-and bulk application of presets are intentionally unavailable.
+Unverified entries are explicitly marked, including two Zen animation
+settings whose descriptions are inferred from the preference name. Some
+preferences are internal, profile-specific, or owned by extensions and other
+mods; arbitrary editing is intentionally unavailable, and presets only change
+catalogued preferences after a preview.
 
 ## Privacy and safety
 
@@ -57,13 +79,14 @@ Restart Zen and open the mod's gear, or right-click the sidebar and choose
 **Advanced Settings…**.
 
 The sample page opens outside Zen with fictional data and cannot change
-preferences. No bulk preference changes, export, or automatic remote updates
-are used.
+preferences. Presets change several catalogued preferences only after you
+preview and confirm them; there is no export or automatic remote update.
 
 ## Development
 
 The standalone script is `advanced-settings.uc.js`; the UI, catalog, and
-sample behavior are under `advanced-settings/`. `context-menu/`,
+sample behavior are under `advanced-settings/` (`quick.js` is the Settings
+view, `settings.js` the All preferences view and the shared change/undo code). `context-menu/`,
 `context-menu.uc.js`, and `calmer-legacy.css` are inherited references, not
 loaded by this mod. The current inherited checks include legacy coverage;
 see [AGENTS.md](AGENTS.md) for the development map.

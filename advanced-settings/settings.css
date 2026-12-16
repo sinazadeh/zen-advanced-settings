@@ -190,6 +190,132 @@ footer {
   width: 100%;
   margin-top: 12px;
 }
+.view-tabs {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+.view-tabs button[aria-current="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.status-bar {
+  position: sticky;
+  top: 8px;
+  z-index: 2;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: var(--card);
+}
+.status-bar.error {
+  border-color: #c26b1b;
+}
+.quick-view {
+  display: grid;
+  gap: 16px;
+  max-width: 900px;
+}
+.quick-controls {
+  display: grid;
+  grid-template-columns: minmax(240px, 2fr) auto auto;
+  align-items: end;
+}
+.check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.check input {
+  flex: none;
+  min-width: 0;
+}
+.setting {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.setting-text {
+  min-width: 0;
+  flex: 1;
+}
+.setting-title {
+  font-weight: 600;
+}
+.setting-description,
+.setting-text p {
+  margin: 4px 0;
+}
+.setting-control {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+}
+.setting-control select {
+  min-width: 180px;
+  flex: none;
+}
+.setting-control input[type="checkbox"] {
+  min-width: 0;
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+details {
+  margin-top: 4px;
+  color: var(--muted);
+}
+summary {
+  cursor: pointer;
+}
+.preset-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+.preset {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.preset p {
+  margin: 0;
+}
+.preset button {
+  justify-self: start;
+  margin-top: 6px;
+}
+.preset-preview {
+  margin-top: 16px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.preview-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 0;
+}
+.preview-row input {
+  min-width: 0;
+}
+.badge.unverified {
+  border-style: dashed;
+}
 .pref[aria-current="true"] strong {
   color: var(--accent);
 }
@@ -238,7 +364,11 @@ pre {
     position: static;
     grid-row: 1;
   }
-  .preference-controls {
+  .preference-controls,
+  .quick-controls {
     grid-template-columns: 1fr;
+  }
+  .setting {
+    flex-direction: column;
   }
 }
