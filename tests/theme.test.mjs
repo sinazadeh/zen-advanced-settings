@@ -30,6 +30,7 @@ test("theme.json points at files that exist", async () => {
   }
   for (const file of [
     "catalog.js",
+    "zen-defaults.js",
     "settings.html",
     "settings.css",
     "settings.js",

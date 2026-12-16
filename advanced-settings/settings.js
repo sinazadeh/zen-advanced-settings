@@ -1,6 +1,6 @@
 "use strict";
 
-/* global AdvancedSettingsCatalog, AdvancedSettingsFamilies */
+/* global AdvancedSettingsCatalog, AdvancedSettingsFamilies, ZenPublishedDefaults, ZenPublishedDefaultsSource */
 
 const catalog = AdvancedSettingsCatalog;
 const inZen = typeof Services !== "undefined";
@@ -66,8 +66,16 @@ function format(value) {
   return value === undefined ? "Not available" : JSON.stringify(value);
 }
 
-function isUserSet(name) {
+function hasProfileValue(name) {
   return inZen ? Services.prefs.prefHasUserValue(name) : sample.has(name);
+}
+
+function hasInstalledDefault(name) {
+  if (!inZen) return sampleDefaults.has(name);
+  return (
+    Services.prefs.getDefaultBranch("").getPrefType(name) !==
+    Services.prefs.PREF_INVALID
+  );
 }
 
 function matchingFirefoxReference() {
@@ -81,6 +89,12 @@ function installedDefaultDiffers(name, item) {
     matchingFirefoxReference() &&
     installed !== undefined &&
     installed !== item.firefox162
+  );
+}
+
+function isBrowserManaged(name) {
+  return /^(identity\.fxaccounts\.|services\.sync\.|services\.settings\.|app\.update\.lastUpdateTime\.|extensions\.webextensions\.ExtensionStorageIDB\.migrated\.|toolkit\.telemetry\.|datareporting\.)/.test(
+    name,
   );
 }
 
@@ -111,18 +125,50 @@ function inferredCategory(name) {
 
 function createMetadata(name) {
   const item = Object.hasOwn(catalog, name) ? catalog[name] : null;
-  const user = isUserSet(name);
+  const publishedEntries = Object.hasOwn(ZenPublishedDefaults, name)
+    ? ZenPublishedDefaults[name]
+    : [];
+  const stored = hasProfileValue(name);
+  const hasDefault = hasInstalledDefault(name);
+  const current = stored ? readPref(name) : undefined;
+  const installedDefault = hasDefault ? readPref(name, true) : undefined;
+  const override = stored && hasDefault && current !== installedDefault;
+  const matchesDefault = stored && hasDefault && current === installedDefault;
+  const profileOnly = stored && !hasDefault;
+  const browserManaged = isBrowserManaged(name);
   const defaultDifference = installedDefaultDiffers(name, item);
   const recommended = Boolean(item?.recommendations?.length);
   return {
     name,
     item,
-    user,
+    stored,
+    override,
+    matchesDefault,
+    profileOnly,
+    browserManaged,
     defaultDifference,
     recommended,
+    publishedEntries,
+    published: publishedEntries.length > 0,
     category: item?.category ?? inferredCategory(name),
     categoryVerified: Boolean(item?.category),
-    rank: user ? 0 : defaultDifference ? 1 : recommended ? 2 : item ? 3 : 4,
+    rank: browserManaged
+      ? 7
+      : override
+        ? 0
+        : defaultDifference
+          ? 1
+          : recommended
+            ? 2
+            : item
+              ? 3
+              : publishedEntries.length
+                ? 4
+                : profileOnly
+                  ? 5
+                  : matchesDefault
+                    ? 6
+                    : 8,
   };
 }
 
@@ -134,7 +180,13 @@ function collect() {
   const availableNames = inZen
     ? Services.prefs.getChildList("")
     : [...sample.keys()];
-  names = [...new Set([...availableNames, ...Object.keys(catalog)])];
+  names = [
+    ...new Set([
+      ...availableNames,
+      ...Object.keys(catalog),
+      ...Object.keys(ZenPublishedDefaults),
+    ]),
+  ];
   metadataByName = new Map(names.map((name) => [name, createMetadata(name)]));
   names.sort((left, right) => {
     const leftMeta = metadata(left);
@@ -147,9 +199,8 @@ function collect() {
   });
   updateCategoryFilter();
   if (selected && !names.includes(selected)) {
-    if (observer) Services.prefs.removeObserver(selected, observer);
+    stopObserving();
     selected = null;
-    observer = null;
     revealed = false;
     message = "";
   }
@@ -173,16 +224,30 @@ function updateCategoryFilter() {
 
 function matchesStatus(meta) {
   switch (statusFilter.value) {
-    case "user":
-      return meta.user;
+    case "highlights":
+      return (
+        !meta.browserManaged &&
+        (meta.override ||
+          meta.defaultDifference ||
+          meta.recommended ||
+          meta.item)
+      );
+    case "override":
+      return meta.override && !meta.browserManaged;
+    case "profile":
+      return meta.stored && !meta.override && !meta.browserManaged;
     case "default-difference":
       return meta.defaultDifference;
     case "recommended":
       return meta.recommended;
+    case "published-zen":
+      return meta.published;
     case "documented":
       return Boolean(meta.item);
     case "unknown":
-      return !meta.item;
+      return !meta.item && !meta.browserManaged;
+    case "browser-state":
+      return meta.browserManaged;
     default:
       return true;
   }
@@ -193,7 +258,10 @@ function filteredPreferences() {
   return names.map(metadata).filter((meta) => {
     const recommendations =
       meta.item?.recommendations?.map(({ source }) => source).join(" ") ?? "";
-    const searchable = `${meta.name} ${meta.item?.title ?? ""} ${meta.item?.description ?? ""} ${meta.category} ${recommendations}`;
+    const publishedSources = meta.publishedEntries
+      .map(({ group, file }) => `${group} ${file}`)
+      .join(" ");
+    const searchable = `${meta.name} ${meta.item?.title ?? ""} ${meta.item?.description ?? ""} ${meta.category} ${recommendations} ${publishedSources}`;
     return (
       searchable.toLowerCase().includes(query) &&
       matchesStatus(meta) &&
@@ -208,26 +276,47 @@ function badge(text, className) {
 
 function preferenceBadges(meta) {
   const badges = [];
-  if (meta.user) badges.push(badge("User-set", "user"));
+  if (meta.browserManaged) {
+    badges.push(badge("Browser state", "state"));
+  } else if (meta.override) {
+    badges.push(badge("Profile override", "override"));
+  } else if (meta.matchesDefault) {
+    badges.push(badge("Matches installed browser default", "state"));
+  } else if (meta.profileOnly) {
+    badges.push(badge("Profile value · origin unknown", "state"));
+  }
   if (meta.defaultDifference)
     badges.push(badge("Installed default differs", "changed"));
   if (meta.recommended) badges.push(badge("Recommended", "recommended"));
-  if (!meta.item) badges.push(badge("Unverified", "unverified"));
+  if (meta.published)
+    badges.push(
+      badge(
+        `Published by Zen ${ZenPublishedDefaultsSource.version}`,
+        "published",
+      ),
+    );
+  if (!meta.item && !meta.browserManaged)
+    badges.push(badge("Unverified", "unverified"));
   return badges;
 }
 
 function priorityLabel(meta) {
-  if (meta.user) return "User-set";
+  if (meta.browserManaged) return "Browser state";
+  if (meta.override) return "Profile overrides";
   if (meta.defaultDifference) return "Installed default differs";
   if (meta.recommended) return "Recommended";
   if (meta.item) return "Documented";
+  if (meta.published)
+    return `Published by Zen ${ZenPublishedDefaultsSource.version}`;
+  if (meta.profileOnly) return "Other profile values";
+  if (meta.matchesDefault) return "Stored values matching defaults";
   return "Other available";
 }
 
 function renderList() {
   const matches = filteredPreferences();
   const shown = matches.slice(0, visibleLimit);
-  count.textContent = `${matches.length} preferences${matches.length > shown.length ? `; showing ${shown.length}` : ""}. User-set preferences are listed first.`;
+  count.textContent = `${matches.length} preferences${matches.length > shown.length ? `; showing ${shown.length}` : ""}.`;
   list.replaceChildren();
   let lastGroup = null;
   for (const meta of shown) {
@@ -244,15 +333,6 @@ function renderList() {
     const badges = node("span", undefined, "badges");
     badges.append(...preferenceBadges(meta));
     button.append(badges);
-    if (meta.item) {
-      button.append(
-        node(
-          "span",
-          `Current ${format(readPref(meta.name))} · Installed default ${format(readPref(meta.name, true))}`,
-          "pref-summary",
-        ),
-      );
-    }
     button.addEventListener("click", () => select(meta.name));
     list.append(button);
   }
@@ -261,6 +341,69 @@ function renderList() {
 
 function addField(dl, label, value) {
   dl.append(node("dt", label), node("dd", value));
+}
+
+const publishedGroupLabels = Object.freeze({
+  firefox: "Firefox override",
+  zen: "Zen-specific default",
+  privatefox: "Privatefox default (Betterfox-derived)",
+  fastfox: "Fastfox default (Betterfox-derived)",
+});
+
+function isBuildPlaceholder(value) {
+  return typeof value === "string" && /^@.+@$/.test(value);
+}
+
+function addPublishedFields(dl, meta, canCompareInstalled) {
+  for (const entry of meta.publishedEntries) {
+    const source = `${entry.group}/${entry.file}`;
+    const label =
+      publishedGroupLabels[entry.group] ?? "Published preference default";
+    addField(
+      dl,
+      `Zen ${ZenPublishedDefaultsSource.version} ${label} (${source})`,
+      isBuildPlaceholder(entry.value)
+        ? "Build-dependent value; the published source does not contain one literal default."
+        : format(entry.value),
+    );
+    if (entry.condition) {
+      addField(dl, `Build condition (${source})`, String(entry.condition));
+    }
+    if (entry.locked)
+      addField(dl, `Lock state (${source})`, "Published as locked");
+  }
+
+  const comparable = meta.publishedEntries.filter(
+    ({ value, condition }) => !condition && !isBuildPlaceholder(value),
+  );
+  if (!meta.publishedEntries.length) return;
+  if (!canCompareInstalled) {
+    addField(
+      dl,
+      `Zen ${ZenPublishedDefaultsSource.version} comparison`,
+      "Reveal current and installed values locally to compare this uncataloged preference.",
+    );
+  } else if (comparable.length === 1 && hasInstalledDefault(meta.name)) {
+    addField(
+      dl,
+      `Zen ${ZenPublishedDefaultsSource.version} comparison`,
+      readPref(meta.name, true) === comparable[0].value
+        ? "The installed browser default matches this published Zen value."
+        : "The installed browser default differs. The installed Zen version, platform, edition, or later source changes may explain this.",
+    );
+  } else if (comparable.length === 1) {
+    addField(
+      dl,
+      `Zen ${ZenPublishedDefaultsSource.version} comparison`,
+      "No installed browser default is available for comparison.",
+    );
+  } else {
+    addField(
+      dl,
+      `Zen ${ZenPublishedDefaultsSource.version} comparison`,
+      "Not determined because the published value is conditional or build-dependent.",
+    );
+  }
 }
 
 function renderDetail() {
@@ -285,7 +428,9 @@ function renderDetail() {
       item?.description ??
         (family
           ? `${family.description} The exact entry has not been individually verified.`
-          : "No verified explanation is available yet. This may be browser, extension, account, or profile state."),
+          : meta.published
+            ? `Zen publishes this preference in release ${ZenPublishedDefaultsSource.version}. No individually verified explanation is available yet.`
+            : "No verified explanation is available yet. This may be browser, extension, account, or profile state."),
     ),
   );
   if (!meta.categoryVerified) {
@@ -302,12 +447,18 @@ function renderDetail() {
   if (item) {
     addField(
       dl,
-      meta.user ? "Current value (user-set)" : "Current value",
+      meta.override
+        ? "Current value (profile override)"
+        : meta.matchesDefault
+          ? "Current value (stored; matches installed browser default)"
+          : meta.profileOnly
+            ? "Current value (profile; origin unknown)"
+            : "Current value",
       format(readPref(selected)),
     );
     addField(
       dl,
-      `Installed default (Firefox platform ${inZen ? Services.appinfo.platformVersion : "sample"})`,
+      `Installed browser default (Firefox platform ${inZen ? Services.appinfo.platformVersion : "sample"})`,
       format(readPref(selected, true)),
     );
     if (Object.hasOwn(item, "firefox162")) {
@@ -347,6 +498,7 @@ function renderDetail() {
     addField(dl, "Current and installed default values", "Hidden for privacy");
     addField(dl, "Firefox defaults and recommendations", "Not verified");
   }
+  addPublishedFields(dl, meta, Boolean(item) || revealed);
   detail.append(dl);
   if (!item && !revealed) {
     const button = node("button", "Reveal current and default values locally");
@@ -431,11 +583,23 @@ function renderDetail() {
   if (message) detail.append(node("p", message, "warning"));
 }
 
+function stopObserving() {
+  if (!observer || !inZen) return;
+  try {
+    Services.prefs.removeObserver(selected, observer);
+  } catch {
+    // Selection and rendering must still work if Zen rejects an observer.
+  }
+  observer = null;
+}
+
 function select(name) {
-  if (observer) Services.prefs.removeObserver(selected, observer);
+  stopObserving();
   selected = name;
   revealed = false;
   message = "";
+  renderList();
+  renderDetail();
   if (inZen) {
     observer = {
       observe(_subject, _topic, changed) {
@@ -446,10 +610,12 @@ function select(name) {
         }
       },
     };
-    Services.prefs.addObserver(selected, observer);
+    try {
+      Services.prefs.addObserver(selected, observer);
+    } catch {
+      observer = null;
+    }
   }
-  renderList();
-  renderDetail();
 }
 
 function resetList() {
@@ -470,7 +636,7 @@ document.getElementById("refresh").addEventListener("click", () => {
   renderDetail();
 });
 window.addEventListener("unload", () => {
-  if (observer) Services.prefs.removeObserver(selected, observer);
+  stopObserving();
 });
 document.getElementById("sample-note").hidden = inZen;
 collect();

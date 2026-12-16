@@ -7,6 +7,10 @@ const catalog = await readFile(
   new URL("../advanced-settings/catalog.js", import.meta.url),
   "utf8",
 );
+const zenDefaults = await readFile(
+  new URL("../advanced-settings/zen-defaults.js", import.meta.url),
+  "utf8",
+);
 const page = await readFile(
   new URL("../advanced-settings/settings.js", import.meta.url),
   "utf8",
@@ -15,10 +19,12 @@ const page = await readFile(
 function setup() {
   const defaults = new Map([
     ["browser.ctrlTab.sortByRecentlyUsed", false],
+    ["browser.menu.showViewImageInfo", false],
     ["accessibility.typeaheadfind", true],
   ]);
   const values = new Map([
     ["browser.ctrlTab.sortByRecentlyUsed", true],
+    ["browser.menu.showViewImageInfo", false],
     ["example.private", "<private value>"],
     ["services.settings.main.example.last_check", 123],
   ]);
@@ -63,7 +69,7 @@ function setup() {
     ].map((id) => [id, makeNode("div")]),
   );
   ids.get("search").value = "";
-  ids.get("status-filter").value = "all";
+  ids.get("status-filter").value = "highlights";
   ids.get("category-filter").value = "all";
   const type = (map, name) =>
     !map.has(name)
@@ -122,7 +128,7 @@ function setup() {
     },
     console,
   });
-  vm.runInContext(`${catalog}\n${page}`, context);
+  vm.runInContext(`${catalog}\n${zenDefaults}\n${page}`, context);
   const text = (element) =>
     [
       element.textContent,
@@ -166,24 +172,69 @@ test("unknown preference values stay hidden until explicitly revealed", () => {
   assert.ok(app.text().includes("Hidden for privacy"));
 });
 
-test("available preferences are categorized and user values are prioritized", () => {
+test("preferences distinguish overrides, matching defaults, and browser state", () => {
   const app = setup();
   const listText = app.listText();
-  assert.ok(listText.includes("User-set"));
+  assert.ok(listText.includes("Profile override"));
+  assert.ok(listText.includes("Matches installed browser default"));
   assert.ok(listText.some((text) => text.includes("Browsing")));
-  assert.ok(listText.some((text) => text.includes("Browser services")));
   assert.ok(listText.includes("Recommended"));
   assert.ok(listText.includes("Installed default differs"));
-  assert.match(app.ids.get("list").children[0].textContent, /^User-set/);
+  assert.ok(!listText.includes("services.settings.main.example.last_check"));
   assert.match(
-    app.ids.get("count").textContent,
-    /User-set preferences are listed first/,
+    app.ids.get("list").children[0].textContent,
+    /^Profile overrides/,
+  );
+
+  app.ids.get("status-filter").value = "profile";
+  app.ids.get("status-filter").listeners.change();
+  assert.ok(app.listText().includes("Matches installed browser default"));
+  assert.ok(app.listText().includes("Profile value · origin unknown"));
+
+  app.ids.get("status-filter").value = "browser-state";
+  app.ids.get("status-filter").listeners.change();
+  assert.ok(app.listText().includes("Browser state"));
+  assert.ok(
+    app.listText().includes("services.settings.main.example.last_check"),
   );
 
   app.ids.get("status-filter").value = "documented";
   app.ids.get("status-filter").listeners.change();
   assert.ok(!app.listText().includes("example.private"));
   assert.ok(app.listText().includes("Ctrl+Tab order"));
+});
+
+test("selection still renders when Zen rejects a preference observer", () => {
+  const app = setup();
+  app.context.Services.prefs.addObserver = () => {
+    throw new Error("observer unavailable");
+  };
+  app.select("example.private");
+  assert.equal(app.ids.get("detail-title").textContent, "example.private");
+  assert.ok(app.text().includes("Hidden for privacy"));
+});
+
+test("published Zen defaults are pinned, filterable, and shown separately", () => {
+  const source = vm.runInNewContext(
+    `${zenDefaults}\n({ defaults: ZenPublishedDefaults, source: ZenPublishedDefaultsSource });`,
+  );
+  assert.equal(source.source.version, "1.26b");
+  assert.equal(
+    source.source.commit,
+    "a9b6d24f890de22ec0ea6b547d278431a2c02ed1",
+  );
+  assert.equal(source.defaults["browser.startup.page"][0].value, 3);
+
+  const app = setup();
+  app.ids.get("status-filter").value = "published-zen";
+  app.ids.get("status-filter").listeners.change();
+  assert.match(app.ids.get("count").textContent, /^341 preferences/);
+  assert.ok(app.listText().includes("Published by Zen 1.26b"));
+
+  app.select("browser.startup.page");
+  assert.ok(app.text().some((text) => text.includes("Firefox override")));
+  assert.ok(app.text().includes("3"));
+  assert.ok(app.text().includes("Hidden for privacy"));
 });
 
 test("documented Boolean writes require confirmation and an active unlocked mod", () => {

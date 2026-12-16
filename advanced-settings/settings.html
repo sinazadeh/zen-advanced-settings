@@ -6,6 +6,7 @@
     <title>Advanced Settings</title>
     <link rel="stylesheet" href="settings.css" />
     <script src="catalog.js"></script>
+    <script src="zen-defaults.js"></script>
     <script src="settings.js" defer></script>
   </head>
   <body>
@@ -27,42 +28,42 @@
         <section class="card">
           <h2>Preferences</h2>
           <p>
-            Showing every preference exposed by the browser. User overrides and
-            verified default differences appear first. Documented values are
-            visible by default; unknown values stay hidden until you reveal one
-            locally.
+            Start with useful preferences and deliberate overrides. Browser
+            bookkeeping remains available under All preferences.
           </p>
           <div class="controls preference-controls">
-            <label for="search">Search</label>
-            <input
-              id="search"
-              type="search"
-              placeholder="Name, explanation, category, or source"
-            />
-            <label for="status-filter">Priority</label>
-            <select id="status-filter">
-              <option value="all">All preferences</option>
-              <option value="user">User-set</option>
-              <option value="default-difference">
-                Installed default differs
-              </option>
-              <option value="recommended">Has recommendations</option>
-              <option value="documented">Documented</option>
-              <option value="unknown">Not individually verified</option>
-            </select>
-            <label for="category-filter">Category</label>
-            <select id="category-filter">
-              <option value="all">All categories</option>
-            </select>
+            <label class="filter search-filter" for="search">
+              <span>Search</span>
+              <input
+                id="search"
+                type="search"
+                placeholder="Name, explanation, category, or source"
+              />
+            </label>
+            <label class="filter" for="status-filter">
+              <span>Show</span>
+              <select id="status-filter">
+                <option value="highlights" selected>Highlights</option>
+                <option value="override">Profile overrides</option>
+                <option value="profile">Other stored profile values</option>
+                <option value="default-difference">
+                  Installed default differs
+                </option>
+                <option value="recommended">Has recommendations</option>
+                <option value="published-zen">Published by Zen 1.26b</option>
+                <option value="documented">Documented</option>
+                <option value="unknown">Not individually verified</option>
+                <option value="browser-state">Browser-maintained state</option>
+                <option value="all">All preferences</option>
+              </select>
+            </label>
+            <label class="filter" for="category-filter">
+              <span>Category</span>
+              <select id="category-filter">
+                <option value="all">All categories</option>
+              </select>
+            </label>
             <button id="refresh" type="button">Refresh</button>
-          </div>
-          <div class="legend" aria-label="Preference status legend">
-            <span class="badge user">User-set</span>
-            <span class="badge changed"
-              >Default differs from Firefox reference</span
-            >
-            <span class="badge recommended">Recommended</span>
-            <span class="badge unverified">Unverified</span>
           </div>
           <p id="count" class="muted" role="status"></p>
           <div id="list" class="list"></div>
@@ -77,13 +78,24 @@
       </div>
       <footer>
         <p>
-          Betterfox comparisons are pinned to revision <code>067172a</code>.
+          Zen comparisons are pinned to release <code>1.26b</code>. Betterfox
+          comparisons are pinned to revision <code>067172a</code>. Published
+          defaults may depend on platform, edition, and build conditions.
+        </p>
+        <p>
           Smoothfox configurations are alternatives, not a single preset.
           Firefox defaults are version-specific; the installed Zen default is
           read from the browser.
         </p>
         <p>
           Sources:
+          <a
+            class="source-link"
+            href="https://github.com/zen-browser/desktop/tree/1.26b/prefs"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Zen 1.26b preferences</a
+          >,
           <a
             class="source-link"
             href="https://github.com/yokoffing/Betterfox/tree/067172a4b0dc90e78e5b8b94d9abfe6430c6a7be"
