@@ -14,7 +14,7 @@ const read = async (path) =>
     "\r\n",
     "\n",
   );
-const css = await read("chrome.css");
+const css = await read("calmer-legacy.css");
 const packs = JSON.parse(await read("context-menu/icons/packs.json"));
 const Z = vm.runInNewContext(
   `${await read("context-menu/menus.js")}; ZenContextMenuShared`,

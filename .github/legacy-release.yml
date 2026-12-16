@@ -1,3 +1,4 @@
+# Legacy Calmer Zen workflow; not active for Advanced Settings.
 # Publishes a GitHub release for every version of theme.json that doesn't
 # have one yet (scripts/publish_releases.mjs), whenever theme.json changes on
 # main. To release, bump `version` in theme.json and move the [Unreleased]

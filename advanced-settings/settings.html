@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Advanced Settings</title>
+    <link rel="stylesheet" href="settings.css" />
+    <script src="catalog.js"></script>
+    <script src="presets.js"></script>
+    <script src="settings.js" defer></script>
+  </head>
+  <body>
+    <main class="page">
+      <header class="intro">
+        <h1>Advanced Settings</h1>
+        <p>
+          Explore browser preferences and compare documented recommendations.
+        </p>
+        <p class="notice">
+          Preference names and values can contain personal information. Nothing
+          on this page is uploaded or saved by this mod.
+        </p>
+        <p id="sample-note" class="notice" hidden>
+          Sample data: open Advanced Settings from Zen to see your profile.
+        </p>
+      </header>
+      <section class="card imports">
+        <h2>Compare a local preset</h2>
+        <p>
+          Optionally choose a public preset file. It is parsed locally, never
+          executed or uploaded, and is not saved. The selected source label is
+          not independently verified.
+        </p>
+        <div class="controls">
+          <label for="preset-source">Preset source</label>
+          <select id="preset-source">
+            <option>Betterfox</option>
+            <option>BetterZen</option>
+            <option>Securefox</option>
+            <option>Peskyfox</option>
+            <option>Smoothfox</option>
+          </select>
+          <input
+            id="preset-file"
+            type="file"
+            accept=".js,text/javascript,text/plain"
+          />
+          <button id="clear-presets" type="button">
+            Clear imported presets
+          </button>
+        </div>
+        <p id="preset-status" class="muted" role="status"></p>
+      </section>
+      <div class="layout">
+        <section class="card">
+          <h2>Preferences</h2>
+          <p>
+            Showing preferences with user values and the documented catalog.
+            Internal preferences may not have a verified explanation.
+          </p>
+          <div class="controls">
+            <label for="search">Search preferences</label>
+            <input
+              id="search"
+              type="search"
+              placeholder="Search by name or explanation"
+            />
+            <button id="refresh" type="button">Refresh</button>
+          </div>
+          <p id="count" class="muted" role="status"></p>
+          <div id="list" class="list"></div>
+        </section>
+        <aside class="card detail" aria-live="polite">
+          <h2 id="detail-title">Select a preference</h2>
+          <div id="detail"></div>
+        </aside>
+      </div>
+      <footer>
+        <p>
+          Betterfox comparisons are pinned to revision <code>067172a</code>.
+          Smoothfox configurations are alternatives, not a single preset.
+          Firefox defaults are version-specific; the installed Zen default is
+          read from the browser.
+        </p>
+        <p>
+          Sources:
+          <a
+            class="source-link"
+            href="https://github.com/yokoffing/Betterfox/tree/067172a4b0dc90e78e5b8b94d9abfe6430c6a7be"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Betterfox</a
+          >
+          and
+          <a
+            class="source-link"
+            href="https://github.com/mozilla-firefox/firefox/blob/FIREFOX_162_0_RELEASE/browser/app/profile/firefox.js"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Firefox 162</a
+          >.
+        </p>
+      </footer>
+    </main>
+  </body>
+</html>

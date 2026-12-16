@@ -1,0 +1,888 @@
+/* Calmer Zen v6.2.0 (legacy reference; not loaded by Advanced Settings)
+ * Declutter your right click menus and hide the options you don't need.
+ *
+ * This style sheet holds the style options (reordering the tab menu, quick
+ * actions, icons, separators, space colors, the workspace indicator,
+ * navigation buttons, bookmark toolbar, one Copy Link option and unavailable
+ * options). Hiding
+ * single menu items and moving them into "More options" is done by
+ * context-menu.uc.js, which reads the lists chosen on the settings page
+ * (context-menu/settings.html) and loads the Fluent and ZenUI icon styles
+ * (context-menu/icons).
+ *
+ * Originally made by KiKaraage (https://github.com/KiKaraage/ZenMods),
+ * MIT License. This fork keeps it working with current Zen releases:
+ * https://github.com/sinazadeh/calmer-zen
+ *
+ * The Fluent and ZenUI icons, the quick actions, "More options", hiding
+ * unavailable options, gray extension icons and faint separators come from
+ * Context Menu Icons by Starry-AXQG, MIT License:
+ * https://github.com/Starry-AXQG/Context-Menu-Icons
+ *
+ * Every menu entry is matched by its id. Zen and Firefox add, move and
+ * re-arrange entries between releases, so position-based selectors
+ * (:nth-child) end up hiding the wrong items.
+ *
+ * Zen loads mods as a user style sheet, which loses to the browser's own
+ * styles unless a declaration is !important. */
+
+/* Reorder the tab context menu so the most used tab actions come first, and
+ * hide options that are disabled anyway. Enabled by default.
+ * Groups, top to bottom:
+ *   1. Tab state: split view, reload, play/mute, Essentials, pin, unload,
+ *      duplicate
+ *   2. Organize: Move to Folder, tab groups, Move Tab (which holds Zen's
+ *      "move to another space" entries), container, Select All Tabs
+ *   3. Everything else, in Zen's order (New Tab Below, Change Label/Icon,
+ *      Bookmark Tab, send to device, extension items...)
+ *   4. Closing: close options, Reopen Closed Tabs, space routing, and the
+ *      pinned tab reset options
+ * Each group keeps one of the menu's own separators, moved to its edge; the
+ * separators that would end up next to another one are hidden. */
+@media -moz-pref("uc.calmerzen.fixcontext.ergonomicsfortabs") {
+  #tabContextMenu {
+    > :is(
+      #context_zenSplitTabs,
+      #context_zenShareSplitView,
+      #context_reloadTab,
+      #context_reloadSelectedTabs,
+      #context_playTab,
+      #context_playSelectedTabs,
+      #context_toggleMuteTab,
+      #context_toggleMuteSelectedTabs,
+      #context_zen-add-essential,
+      #context_zen-remove-essential,
+      #context_pinTab,
+      #context_unpinTab,
+      #context_pinSelectedTabs,
+      #context_unpinSelectedTabs,
+      #context_unloadTab,
+      #context_duplicateTab,
+      #context_duplicateTabs,
+      #context_tabStateSeparator
+    ) {
+      order: -4 !important;
+    }
+    > :is(
+      #context_zenMoveToFolder,
+      #context_moveTabToNewGroup,
+      #context_moveSplitViewToNewGroup,
+      #context_moveTabToGroup,
+      #context_ungroupTab,
+      #context_ungroupSplitView,
+      #context_moveTabToSplitView,
+      #context_separateSplitView,
+      #context_reverseSplitView,
+      #context_moveTabOptions,
+      #context_reopenInContainer,
+      #context_selectAllTabs,
+      #context_tabToolsSeparator
+    ) {
+      order: -3 !important;
+    }
+    > :is(
+      #context_openAndOrganizeSeparator,
+      #context_closeTab,
+      #context_closeDuplicateTabs,
+      #context_closeTabOptions,
+      #context_undoCloseTab,
+      menuseparator:has(+ #context_zen-add-domain-to-routing),
+      #context_zen-add-domain-to-routing,
+      #context_fullscreenSeparator,
+      #context_fullscreenAutohide,
+      #context_fullscreenExit,
+      #context_zen-pinned-tab-separator,
+      #context_zen-edit-pinned-page,
+      #context_zen-reset-pinned-tab
+    ) {
+      order: 2 !important;
+    }
+    /* Separators left inside group 3, which would double up with the ones
+     * around it when the items next to them are hidden */
+    > :is(
+      menuseparator:has(+ #context_zen-edit-tab-title),
+      #context_zen-edit-tab-icon + menuseparator,
+      #context_shareSelectedTabsSeparator,
+      #context_sendTabToDeviceSeparator
+    ),
+    > :is(#context_closeDuplicateTabs, #context_undoCloseTab)[disabled] {
+      display: none !important;
+    }
+  }
+}
+
+/* Quick actions: Reload, Pin or Unpin, Add to or Remove from Essentials and
+ * Bookmark Tab become a row of buttons at the top of the tab menu, with
+ * their names as tooltips. While the menu is open the script moves them into
+ * #calmer-tab-actions, a group like the page menu's Back/Forward/Reload row.
+ * From Context Menu Icons' "Better Context Menu", by Starry-AXQG. */
+@media -moz-pref("uc.calmerzen.fixcontext.tabactions") {
+  #calmer-tab-actions {
+    order: -999 !important;
+    display: flex !important;
+    gap: 2px;
+    padding-block: 2px;
+  }
+  #calmer-tab-actions-separator {
+    order: -998 !important;
+  }
+  #calmer-tab-actions > :is(menu, menuitem) {
+    flex: 1 1 0 !important;
+    justify-content: center !important;
+    min-width: 0 !important;
+    min-height: 32px;
+    margin: 0 !important;
+    padding: 0 !important;
+
+    > :is(.menu-text, .menu-highlightable-text, .menu-accel) {
+      display: none !important;
+    }
+    > .menu-icon {
+      content: var(--menu-image) !important;
+      display: revert !important;
+      visibility: visible !important;
+      width: 16px !important;
+      height: 16px !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      -moz-context-properties: fill, fill-opacity !important;
+      fill: var(--calmer-icon-fill, currentColor) !important;
+      fill-opacity: 1 !important;
+      opacity: 1 !important;
+    }
+    &[_moz-menuactive]:not([disabled]) {
+      background-color: color-mix(
+        in srgb,
+        var(--zen-primary-color, currentColor) 30%,
+        transparent
+      ) !important;
+    }
+    &[disabled] > .menu-icon {
+      opacity: 0.4 !important;
+    }
+    /* Zen's "new" badge on Add to Essentials */
+    &[badge]::after {
+      display: none !important;
+    }
+  }
+  /* Their icons, when "Icons for every option" is off */
+  #context_reloadTab,
+  #context_reloadSelectedTabs {
+    --menu-image: url("chrome://browser/skin/zen-icons/reload.svg");
+  }
+  #context_pinTab,
+  #context_unpinTab,
+  #context_pinSelectedTabs,
+  #context_unpinSelectedTabs {
+    --menu-image: url("chrome://browser/skin/zen-icons/pin.svg");
+  }
+  #context_zen-add-essential {
+    --menu-image: url("chrome://browser/skin/zen-icons/essential-add.svg");
+  }
+  #context_zen-remove-essential {
+    --menu-image: url("chrome://browser/skin/zen-icons/essential-remove.svg");
+  }
+  #context_bookmarkTab,
+  #context_bookmarkSelectedTabs {
+    --menu-image: url("chrome://browser/skin/zen-icons/bookmark-hollow.svg");
+  }
+}
+
+/* Hide all separators */
+@media -moz-pref("uc.calmerzen.hidecontext.separators") {
+  menuseparator::before {
+    border-top: none !important;
+  }
+  menuseparator {
+    padding-block: 0 !important;
+  }
+}
+
+/* Faint separators: the lines between groups of options at half strength.
+ * An alternative to hiding them (see EXCLUSIVE_OPTIONS in menus.js), which
+ * wins when both are on. */
+@media -moz-pref("uc.calmerzen.fixcontext.faintseparators") and (not -moz-pref("uc.calmerzen.hidecontext.separators")) {
+  menuseparator::before {
+    opacity: 0.5 !important;
+  }
+}
+
+/* Hide the icons in the tab, page, toolbar, bookmark, space and text field
+ * context menus (extension items, containers...), except checkboxes, radio
+ * buttons and the Back/Forward/Reload/Bookmark and quick action buttons */
+@media -moz-pref("uc.calmerzen.hidecontext.icons") {
+  :is(
+      #contentAreaContextMenu,
+      #tabContextMenu,
+      #toolbar-context-menu,
+      #placesContext,
+      #zenWorkspaceMoreActions,
+      .textbox-contextmenu
+    )
+    :is(menu, menuitem):not(
+      [type="checkbox"],
+      [type="radio"],
+      [checked],
+      #context-navigation > *,
+      #calmer-tab-actions > *
+    )
+    > .menu-icon {
+    display: none !important;
+  }
+}
+
+/* Gray extension icons: the icons extensions give their items in menus are
+ * drawn in grays, and in color again on the item under the pointer */
+@media -moz-pref("uc.calmerzen.fixcontext.grayscaleicons") {
+  .webextension-menuitem:not([_moz-menuactive]) > .menu-icon {
+    filter: grayscale(1) !important;
+    opacity: 0.85 !important;
+  }
+}
+
+/* Apply the Zen space gradient to menus and panels. Zen paints the gradient
+ * on #zen-browser-background rather than on :root, so menus can't inherit
+ * it; -moz-element() paints that element into the menu instead. Windows
+ * without it (Library, dialogs) keep the regular panel color. An alternative
+ * to the space's accent color, which wins when both are on. */
+@media -moz-pref("uc.calmerzen.fixcontext.applyzengradient") and (not -moz-pref("uc.calmerzen.fixcontext.applyzenaccent")) {
+  menupopup,
+  panel {
+    --panel-background-color:
+      -moz-element(#zen-browser-background) center / cover no-repeat,
+      var(--arrowpanel-background) !important;
+    /* Firefox also uses the panel color for controls inside panels, which
+     * need a plain color */
+    --background-color-canvas: var(--arrowpanel-background) !important;
+    /* Zen picks this text color for contrast with the gradient */
+    --panel-text-color: var(--toolbox-textcolor) !important;
+  }
+  #confirmation-hint {
+    border: none !important;
+  }
+}
+
+/* Apply the Zen space accent color to menus and panels */
+@media -moz-pref("uc.calmerzen.fixcontext.applyzenaccent") {
+  menupopup,
+  panel {
+    --panel-background-color: color-mix(
+      in srgb,
+      var(--zen-primary-color) 40%,
+      var(--zen-colors-tertiary)
+    ) !important;
+    --background-color-canvas: var(--panel-background-color) !important;
+  }
+}
+
+/* Hide the current workspace indicator from the sidebar */
+@media -moz-pref("uc.calmerzen.fixcontext.hideworkspaceindicator") {
+  .zen-current-workspace-indicator {
+    display: none !important;
+  }
+}
+
+/* Hide the Back and Forward buttons while each is unavailable, except when
+ * the toolbar is being customized */
+@media -moz-pref("uc.calmerzen.fixcontext.hideunavailablebackforward") {
+  :root:not([customizing]) #back-button[disabled],
+  :root:not([customizing]) #forward-button[disabled] {
+    display: none !important;
+  }
+}
+
+/* Center the bookmarks and folders in the bookmarks toolbar */
+@media -moz-pref("uc.calmerzen.fixcontext.centerbookmarks") {
+  #PlacesToolbarItems {
+    justify-content: center !important;
+  }
+}
+
+/* Hide bookmark and folder icons in the bookmarks toolbar */
+@media -moz-pref("uc.calmerzen.fixcontext.hidebookmarkicons") {
+  #PlacesToolbarItems > .bookmark-item > .toolbarbutton-icon {
+    display: none !important;
+  }
+}
+
+/* Prioritize "Copy Clean Link": show it instead of "Copy Link" when it would
+ * remove tracking parameters, and hide it when there's nothing to remove.
+ * Firefox marks it [disabled] in that case; it never sets disabled="false".
+ * Same for "Copy Clean Link to Highlight". */
+@media -moz-pref("uc.calmerzen.hidecontext.copylink") {
+  #contentAreaContextMenu:has(
+      > #context-stripOnShareLink:not([hidden], [disabled])
+    )
+    > #context-copylink,
+  #contentAreaContextMenu:has(
+      > #context-copy-clean-link-to-highlight:not([hidden], [disabled])
+    )
+    > #context-copy-link-to-highlight,
+  #context-stripOnShareLink[disabled],
+  #context-copy-clean-link-to-highlight[disabled] {
+    display: none !important;
+  }
+}
+
+/* Hide unavailable options: options Zen shows greyed out (Paste with nothing
+ * copied, Undo with nothing to undo, Reopen Closed Tab with none closed...)
+ * are hidden in the menus the settings page lists, and their submenus. The
+ * script tidies up the separators around them. Back and Forward stay, so the
+ * page menu's buttons don't move, and so do Add to and Remove from
+ * Essentials, which Zen greys out when Essentials is full. */
+@media -moz-pref("uc.calmerzen.hidecontext.disabled") {
+  :is(
+      #tabContextMenu,
+      #contentAreaContextMenu,
+      #toolbar-context-menu,
+      #placesContext,
+      #zenWorkspaceMoreActions,
+      #zenFolderActions,
+      #zenCreateNewPopup
+    )
+    :is(menu, menuitem)[disabled]:not(
+      #context-navigation > *,
+      #context_zen-add-essential,
+      #context_zen-remove-essential
+    ) {
+    display: none !important;
+  }
+  /* The script tidies separators up; without it, Undo and Redo's would be
+   * next to another one (or on top), as there's always one before them */
+  #contentAreaContextMenu:not(
+      :has(> :is(#context-undo, #context-redo):not([disabled], [hidden]))
+    )
+    > #context-sep-redo {
+    display: none !important;
+  }
+}
+
+/* Restore context menu icons, as Zen showed them before 1.12.9b.
+ * Each menu entry draws its icon in its own icon slot (.menu-icon, the same
+ * one Firefox uses for extension and bookmark icons), so labels line up on
+ * every platform and in right-to-left layouts. Entries without an icon keep
+ * an empty slot for alignment. Entries that already have an icon of their own
+ * (extensions, bookmarks, containers), checkboxes and radio buttons are left
+ * alone. Not every entry has an icon: suggestions are welcome at
+ * https://github.com/sinazadeh/calmer-zen/issues
+ * An alternative to hiding icons, which wins when both are on. */
+@media -moz-pref("uc.calmerzen.fixcontext.restoreicons") and (not -moz-pref("uc.calmerzen.hidecontext.icons")) {
+  /* An empty image by default, and on every entry so a submenu's icon isn't
+   * inherited by the entries inside it */
+  :where(menu, menuitem) {
+    --menu-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'/%3E");
+  }
+
+  /* Icons take the labels' color, at full strength: the script sets
+   * --calmer-icon-fill on each menu from what its labels are drawn in, since
+   * some themes color the labels but not the entries (whose color an icon
+   * would otherwise take, drawing it black on a dark menu). */
+  menupopup:not(menulist > menupopup, #ContentSelectDropdown > menupopup)
+    > :is(menu, menuitem):not(
+      .menuitem-iconic,
+      .menu-iconic,
+      [image],
+      [type="checkbox"],
+      [type="radio"],
+      [checked]
+    )
+    > .menu-icon {
+    content: var(--menu-image) !important;
+    display: revert !important;
+    visibility: visible !important;
+    -moz-context-properties: fill, fill-opacity !important;
+    fill: var(--calmer-icon-fill, currentColor) !important;
+    fill-opacity: 1 !important;
+    opacity: 1 !important;
+  }
+  menupopup:not(menulist > menupopup, #ContentSelectDropdown > menupopup)
+    > :is(menu, menuitem)[disabled]
+    > .menu-icon {
+    opacity: 0.4 !important;
+  }
+
+  /* Leave room for a checkmark in menus with checkboxes (Windows only draws
+   * the icon slot for checked items), and draw it in the labels' color too */
+  menupopup:not(menulist > menupopup, #ContentSelectDropdown > menupopup)
+    > menuitem:is([type="checkbox"], [type="radio"]):not([checked])
+    > .menu-icon {
+    display: revert !important;
+  }
+  menupopup:not(menulist > menupopup, #ContentSelectDropdown > menupopup)
+    > menuitem:is([type="checkbox"], [type="radio"], [checked])
+    > .menu-icon {
+    fill: var(--calmer-icon-fill, currentColor) !important;
+  }
+
+  /* One gutter for every entry: no extra inset before the icon, and the label
+   * at the same distance from it, whatever padding the platform or a theme
+   * gives entries or labels (some leave extra room for a missing icon, which
+   * then pushes these icons inward). The popup's own padding keeps the icons
+   * away from its edge. macOS draws its checkmark gutter before the icon slot,
+   * so it keeps its own layout. */
+  @media not (-moz-platform: macos) {
+    menupopup:not(menulist > menupopup, #ContentSelectDropdown > menupopup) {
+      --calmer-icon-inset: 0px;
+      --calmer-icon-gap: 10px;
+
+      > :is(menu, menuitem, menucaption) {
+        padding-inline-start: var(--calmer-icon-inset) !important;
+      }
+      > :is(menu, menuitem) > .menu-icon {
+        width: 16px !important;
+        height: 16px !important;
+        margin-inline: 0 var(--calmer-icon-gap) !important;
+        padding: 0 !important;
+      }
+      > :is(menu, menuitem) > :is(.menu-text, .menu-highlightable-text) {
+        margin-inline-start: 0 !important;
+        padding-inline-start: 0 !important;
+      }
+      /* Captions have no icon slot: line them up with the labels */
+      > menucaption > .menu-text {
+        margin-inline-start: calc(16px + var(--calmer-icon-gap)) !important;
+        padding-inline-start: 0 !important;
+      }
+    }
+  }
+
+  /* Zen */
+  #context_zenSplitTabs,
+  #context_zenShareSplitView,
+  #context-zenSplitLink,
+  #context-openlinkinsplitview,
+  #context_moveTabToSplitView,
+  #context_separateSplitView {
+    --menu-image: url("chrome://browser/skin/zen-icons/split.svg");
+  }
+  #context_reverseSplitView {
+    --menu-image: url("chrome://browser/skin/zen-icons/arrow-rotate-anticlockwise.svg");
+  }
+  #context-zenOpenLinkInGlance,
+  #context-use-mini-window,
+  #context_openTabInMiniWindow {
+    --menu-image: url("chrome://browser/skin/zen-icons/popup.svg");
+  }
+  #context_zenEditWorkspaceIcon,
+  #context_zen-edit-tab-icon,
+  #context_zenFolderChangeIcon,
+  #context-pdfjs-highlight-selection {
+    --menu-image: url("chrome://browser/skin/zen-icons/paintbrush.svg");
+  }
+  .zenToolbarThemePicker,
+  #zenToolbarThemePicker {
+    --menu-image: url("chrome://browser/skin/zen-icons/edit-theme.svg");
+  }
+  #context_zenEditWorkspace,
+  #context_zen-edit-tab-title,
+  #context_zen-edit-pinned-url,
+  #context_zenFolderRename,
+  #context_addNote,
+  #context_editNote,
+  #context-pdfjs-comment-selection,
+  menuitem[id="placesContext_show_bookmark:info"],
+  menuitem[id="placesContext_show_folder:info"],
+  menuitem[id="placesContext_show:info"] {
+    --menu-image: url("chrome://global/skin/icons/edit.svg");
+  }
+  #context_zen-add-essential {
+    --menu-image: url("chrome://browser/skin/zen-icons/essential-add.svg");
+  }
+  #context_zen-remove-essential {
+    --menu-image: url("chrome://browser/skin/zen-icons/essential-remove.svg");
+  }
+  #context_zenMoveToFolder,
+  #zen-context-menu-new-folder,
+  #zen-context-menu-new-folder-toolbar,
+  #context_zenFolderNewSubfolder,
+  #placesContext_showInFolder {
+    --menu-image: url("chrome://browser/skin/zen-icons/folder.svg");
+  }
+  #context_zenFolderUnpack {
+    --menu-image: url("chrome://browser/skin/zen-icons/arrows-expand.svg");
+  }
+  #context_zenFolderToSpace {
+    --menu-image: url("chrome://browser/skin/zen-icons/arrow-corner-down-right.svg");
+  }
+  #context_zenManageWorkspaces {
+    --menu-image: url("chrome://browser/skin/zen-icons/settings.svg");
+  }
+  #context_zenLiveFolderOptions {
+    --menu-image: url("chrome://browser/skin/zen-icons/sliders.svg");
+  }
+  #context_zen-add-domain-to-routing,
+  #context_zenSpaceRoutingSettings {
+    --menu-image: url("chrome://browser/skin/zen-icons/algorithm.svg");
+  }
+  #context_zenShareWorkspace,
+  #context_zenShareFolder {
+    --menu-image: url("chrome://browser/skin/zen-icons/share.svg");
+  }
+  #context_zenUnloadWorkspace,
+  #context_zenUnloadAllOtherWorkspace,
+  #context_zenFolderUnloadAll,
+  #context_unloadTab {
+    --menu-image: url("chrome://global/skin/icons/performance.svg");
+  }
+  #zen-context-menu-compact-mode {
+    --menu-image: url("chrome://browser/skin/zen-icons/sidebar.svg");
+  }
+
+  /* Edit */
+  #context-undo,
+  #context-pdfjs-undo,
+  #spell-undo-add-to-dictionary,
+  #context_undoCloseTab,
+  #toolbar-context-undoCloseTab,
+  .textbox-contextmenu menuitem:is([cmd="cmd_undo"], [command="cmd_undo"]) {
+    --menu-image: url("chrome://global/skin/icons/undo.svg");
+  }
+  #context-redo,
+  #context-pdfjs-redo,
+  .textbox-contextmenu menuitem:is([cmd="cmd_redo"], [command="cmd_redo"]) {
+    --menu-image: url("chrome://global/skin/icons/undo.svg");
+    > .menu-icon {
+      transform: scaleX(-1);
+    }
+  }
+  #context-cut,
+  #context-pdfjs-cut,
+  #context-pdfjs-cut-page,
+  #placesContext_cut,
+  .textbox-contextmenu menuitem:is([cmd="cmd_cut"], [command="cmd_cut"]) {
+    --menu-image: url("chrome://browser/skin/zen-icons/edit-cut.svg");
+  }
+  #context-copy,
+  #context-pdfjs-copy,
+  #context-pdfjs-copy-page,
+  #context-copyemail,
+  #context-copyphone,
+  #context-imagetext,
+  #placesContext_copy,
+  #strip-on-share,
+  .textbox-contextmenu menuitem:is([cmd="cmd_copy"], [command="cmd_copy"]) {
+    --menu-image: url("chrome://browser/skin/zen-icons/edit-copy.svg");
+  }
+  #context-paste,
+  #context-paste-no-formatting,
+  #context-pdfjs-paste,
+  #paste-and-go,
+  #placesContext_paste,
+  #placesContext_paste_group,
+  .textbox-contextmenu menuitem:is([cmd="cmd_paste"], [command="cmd_paste"]) {
+    --menu-image: url("chrome://browser/skin/zen-icons/edit-paste.svg");
+  }
+  #context-delete,
+  #context-pdfjs-delete,
+  #context-pdfjs-delete-page,
+  #context-remove-highlight,
+  #placesContext_removeTag,
+  .customize-context-removeExtension,
+  .unified-extensions-context-menu-remove-extension,
+  .textbox-contextmenu menuitem:is([cmd="cmd_delete"], [command="cmd_delete"]),
+  menuitem[id="placesContext_deleteBookmark"],
+  menuitem[id="placesContext_deleteFolder"],
+  menuitem[id="placesContext_delete"],
+  menuitem[id="placesContext_delete_history"],
+  menuitem[id="placesContext_deleteHost"],
+  #context_zenFolderDelete,
+  #context_zenDeleteWorkspace {
+    --menu-image: url("chrome://browser/skin/zen-icons/edit-delete.svg");
+  }
+  #context-selectall,
+  #context-pdfjs-select-all,
+  .textbox-contextmenu
+    menuitem:is([cmd="cmd_selectAll"], [command="cmd_selectAll"]) {
+    --menu-image: url("chrome://global/skin/icons/double-checkmark.svg");
+  }
+  #spell-add-to-dictionary,
+  #spell-add-dictionaries,
+  #spell-add-dictionaries-main {
+    --menu-image: url("chrome://browser/skin/zen-icons/spell-check.svg");
+  }
+  #context-reveal-password,
+  #manage-saved-logins,
+  #fill-login,
+  #fill-login-generated-password {
+    --menu-image: url("chrome://browser/skin/zen-icons/passwords.svg");
+  }
+
+  /* Page, selection and links */
+  #context-savepage,
+  #context-saveframe,
+  #context-pdfjs-save-page,
+  #context-saveimage,
+  #context-video-saveimage,
+  #context-savevideo,
+  #context-saveaudio {
+    --menu-image: url("chrome://browser/skin/zen-icons/save.svg");
+  }
+  #context-savelink {
+    --menu-image: url("chrome://browser/skin/zen-icons/downloads.svg");
+  }
+  #context-print-selection,
+  #context-printframe {
+    --menu-image: url("chrome://browser/skin/zen-icons/print.svg");
+  }
+  #context-take-screenshot {
+    --menu-image: url("chrome://browser/skin/zen-icons/screenshot.svg");
+  }
+  #context-viewsource,
+  #context-viewframesource,
+  #context-viewpartialsource-selection {
+    --menu-image: url("chrome://browser/skin/zen-icons/brackets-curly.svg");
+  }
+  #context-inspect-a11y {
+    --menu-image: url("chrome://global/skin/icons/eye.svg");
+  }
+  #context-inspect {
+    --menu-image: url("chrome://browser/skin/zen-icons/developer.svg");
+  }
+  #context-searchselect,
+  #context-visual-search,
+  #context-add-engine {
+    --menu-image: url("chrome://browser/skin/zen-icons/search-glass.svg");
+  }
+  #context-searchselect-private {
+    --menu-image: url("chrome://browser/skin/privateBrowsing.svg");
+  }
+  #context-ask-chat,
+  #context_askChat,
+  #context_askChatSummarize,
+  #context-create-aitab,
+  #context_createAITab,
+  #context-openlinksmartwindow {
+    --menu-image: url("chrome://browser/skin/zen-icons/sparkles.svg");
+  }
+  #context-translate-selection,
+  #spell-dictionaries {
+    --menu-image: url("chrome://browser/skin/translations.svg");
+  }
+  #context-copylink,
+  #context-stripOnShareLink,
+  #context-copy-link-to-highlight,
+  #context-copy-clean-link-to-highlight,
+  #context-copyimage,
+  #context-copyvideourl,
+  #context-copyaudiourl {
+    --menu-image: url("chrome://browser/skin/zen-icons/link.svg");
+  }
+  #context-previewlink {
+    --menu-image: url("chrome://browser/skin/zen-icons/reader-mode.svg");
+  }
+  #context-copyimage-contents {
+    --menu-image: url("chrome://browser/skin/zen-icons/edit-copy.svg");
+  }
+  #context-openlinkincurrent,
+  #placesContext_open {
+    --menu-image: url("chrome://global/skin/icons/open-in-new.svg");
+  }
+  #context-openlinkintab,
+  #context-openlinkincontainertab,
+  #context-openframeintab,
+  #context_zenWorkspacesOpenInContainerTab,
+  menuitem[id="placesContext_open:newtab"],
+  menuitem[id="placesContext_openLinks:tabs"],
+  menuitem[id="placesContext_openBookmarkLinks:tabs"],
+  menuitem[id="placesContext_openBookmarkContainer:tabs"] {
+    --menu-image: url("chrome://browser/skin/zen-icons/tab.svg");
+  }
+  #context-openlinkinusercontext-menu,
+  #context_reopenInContainer,
+  menu[id="placesContext_open:newcontainertab"],
+  menu[id="placesContext_openContainer:tabs"] {
+    --menu-image: url("chrome://browser/skin/zen-icons/container-tab.svg");
+  }
+  #context-openlink,
+  #context-openframe,
+  #frame,
+  #context_openTabInWindow,
+  menuitem[id="placesContext_open:newwindow"] {
+    --menu-image: url("chrome://browser/skin/zen-icons/window.svg");
+  }
+  #context-openlinkprivate,
+  menuitem[id="placesContext_open:newprivatewindow"] {
+    --menu-image: url("chrome://browser/skin/zen-icons/private-window.svg");
+  }
+  #context-sendimage,
+  #context-sendvideo,
+  #context-sendaudio,
+  #use-relay-mask {
+    --menu-image: url("chrome://browser/skin/zen-icons/mail.svg");
+  }
+  #context-sendlinktodevice,
+  #context_sendTabToDevice,
+  #context-sendpagetodevice {
+    --menu-image: url("chrome://browser/skin/zen-icons/send-to-device.svg");
+  }
+  #context-bookmarkpage,
+  #context-bookmarklink,
+  #context-bookmarkframe,
+  #placesContext_createBookmark,
+  #context_bookmarkTab,
+  #context_bookmarkSelectedTabs,
+  #toggle_PersonalToolbar,
+  #toolbar-context-bookmarkSelectedTab,
+  #toolbar-context-bookmarkSelectedTabs {
+    --menu-image: url("chrome://browser/skin/zen-icons/bookmark-hollow.svg");
+  }
+
+  /* Images and media */
+  #context-viewimage {
+    --menu-image: url("chrome://browser/skin/zen-icons/selectable/image.svg");
+  }
+  #context-viewvideo {
+    --menu-image: url("chrome://browser/skin/zen-icons/selectable/video.svg");
+  }
+  #context-viewimageinfo,
+  #context-viewimagedesc,
+  #context-viewframeinfo {
+    --menu-image: url("chrome://browser/skin/zen-icons/info.svg");
+  }
+  #context-setDesktopBackground,
+  .viewCustomizeToolbar {
+    --menu-image: url("chrome://browser/skin/zen-icons/customize.svg");
+  }
+  #context-media-play,
+  #context_playTab,
+  #context_playSelectedTabs {
+    --menu-image: url("chrome://browser/skin/zen-icons/media-play.svg");
+  }
+  #context-media-pause {
+    --menu-image: url("chrome://browser/skin/zen-icons/media-pause.svg");
+  }
+  #context-media-playbackrate {
+    --menu-image: url("chrome://browser/skin/zen-icons/media-next.svg");
+  }
+  #context-media-mute,
+  #context_toggleMuteTab,
+  #context_toggleMuteSelectedTabs {
+    --menu-image: url("chrome://browser/skin/zen-icons/media-mute.svg");
+  }
+  /* Firefox only tells the two apart by their label */
+  #context-media-unmute,
+  :is(
+    #context_toggleMuteTab,
+    #context_toggleMuteSelectedTabs
+  )[data-l10n-id*="unmute"] {
+    --menu-image: url("chrome://browser/skin/zen-icons/media-unmute.svg");
+  }
+  #context-video-fullscreen,
+  #context-showonlythisframe {
+    --menu-image: url("chrome://browser/skin/zen-icons/fullscreen.svg");
+  }
+  #context-leave-dom-fullscreen,
+  #context_fullscreenExit,
+  #toolbar-context-full-screen-exit {
+    --menu-image: url("chrome://browser/skin/zen-icons/fullscreen-exit.svg");
+  }
+  #context-media-hidecontrols,
+  #context-media-showcontrols {
+    --menu-image: url("chrome://browser/skin/zen-icons/permissions.svg");
+  }
+  #context-media-eme-learnmore {
+    --menu-image: url("chrome://browser/skin/zen-icons/help.svg");
+  }
+
+  /* Tabs */
+  #context_reloadTab,
+  #context_reloadSelectedTabs,
+  #context-reloadimage,
+  #context-reloadframe,
+  #toolbar-context-reloadSelectedTab,
+  #toolbar-context-reloadSelectedTabs,
+  #context_zen-reset-pinned-tab {
+    --menu-image: url("chrome://browser/skin/zen-icons/reload.svg");
+  }
+  #context_openANewTab,
+  #toolbar-context-openANewTab {
+    --menu-image: url("chrome://browser/skin/zen-icons/new-tab-image.svg");
+  }
+  #context_pinTab,
+  #context_unpinTab,
+  #context_pinSelectedTabs,
+  #context_unpinSelectedTabs,
+  #context_zen-edit-pinned-page,
+  #context_zen-replace-pinned-url-with-current,
+  .customize-context-moveToPanel,
+  .unified-extensions-context-menu-pin-to-toolbar {
+    --menu-image: url("chrome://browser/skin/zen-icons/pin.svg");
+  }
+  .customize-context-removeFromToolbar {
+    --menu-image: url("chrome://browser/skin/zen-icons/unpin.svg");
+  }
+  #context_duplicateTab,
+  #context_duplicateTabs {
+    --menu-image: url("chrome://browser/skin/zen-icons/duplicate-tab.svg");
+  }
+  #context_moveTabOptions,
+  #context_moveTabToGroup,
+  #context_moveTabToNewGroup,
+  #context_moveTabToGroupNewGroup,
+  #context_moveTabToSavedGroup,
+  #context_moveSplitViewToNewGroup,
+  #context_ungroupTab,
+  #context_ungroupSplitView,
+  #context_zenChangeFolderSpace {
+    --menu-image: url("chrome://global/skin/icons/move-16.svg");
+  }
+  #context_selectAllTabs,
+  #toolbar-context-selectAllTabs {
+    --menu-image: url("chrome://browser/skin/tabs.svg");
+  }
+  #context_closeTab,
+  #context_closeDuplicateTabs,
+  #context_closeOtherTabs {
+    --menu-image: url("chrome://browser/skin/zen-icons/close.svg");
+  }
+  #context_closeTabOptions {
+    --menu-image: url("chrome://global/skin/icons/close-fill.svg");
+  }
+  .share-tab-url-item,
+  #context_shareSelectedTabs {
+    --menu-image: url("chrome://browser/skin/zen-icons/share.svg");
+  }
+
+  /* Toolbars, extensions and bookmarks */
+  #toggle_toolbar-menubar,
+  #calmer-more-options {
+    --menu-image: url("chrome://browser/skin/zen-icons/menu.svg");
+  }
+  .unified-extensions-context-menu-move-widget-up,
+  #context_moveToStart,
+  #context_closeTabsToTheStart {
+    --menu-image: url("chrome://browser/skin/zen-icons/arrow-up.svg");
+  }
+  .unified-extensions-context-menu-move-widget-down,
+  #context_moveToEnd,
+  #context_closeTabsToTheEnd {
+    --menu-image: url("chrome://browser/skin/zen-icons/arrow-down.svg");
+  }
+  .customize-context-manageExtension,
+  .unified-extensions-context-menu-manage-extension,
+  menuitem[id="placesContext_showAllBookmarks"],
+  #BMB_bookmarksShowAllTop,
+  #BMB_bookmarksShowAll {
+    --menu-image: url("chrome://browser/skin/zen-icons/manage.svg");
+  }
+  .customize-context-reportExtension,
+  .unified-extensions-context-menu-report-extension {
+    --menu-image: url("chrome://global/skin/icons/warning.svg");
+  }
+  #BMB_viewBookmarksSidebar {
+    --menu-image: url("chrome://browser/skin/zen-icons/sidebar.svg");
+  }
+  #BMB_searchBookmarks {
+    --menu-image: url("chrome://browser/skin/zen-icons/search-page.svg");
+  }
+  menuitem[id="placesContext_new:bookmark"],
+  menuitem[id="placesContext_new:folder"],
+  menuitem[id="placesContext_new:separator"],
+  #zenWorkspaceMoreActions
+    > menuitem[data-l10n-id="zen-panel-ui-workspaces-create"] {
+    --menu-image: url("chrome://browser/skin/zen-icons/plus.svg");
+  }
+  menuitem[id="placesContext_sortBy:name"] {
+    --menu-image: url("chrome://browser/skin/sort.svg");
+  }
+}

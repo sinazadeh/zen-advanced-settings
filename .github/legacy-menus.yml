@@ -4,7 +4,7 @@
 # breaks an option shows up quickly, and on pull requests that change the
 # mod or the check.
 
-name: Menus
+name: Legacy Menus
 
 on:
   schedule:

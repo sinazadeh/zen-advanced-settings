@@ -15,7 +15,12 @@ export default [
   {
     // The mod's script, run in Zen's browser windows, and the settings page,
     // a chrome:// page with the same privileges. Both are classic scripts.
-    files: ["context-menu.uc.js", "context-menu/**/*.js"],
+    files: [
+      "context-menu.uc.js",
+      "context-menu/**/*.js",
+      "advanced-settings.uc.js",
+      "advanced-settings/**/*.js",
+    ],
     languageOptions: {
       sourceType: "script",
       globals: {

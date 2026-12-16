@@ -4,7 +4,10 @@ import test from "node:test";
 
 import { extractChromeUrls, stripComments } from "../scripts/css_targets.mjs";
 
-const css = await readFile(new URL("../chrome.css", import.meta.url), "utf8");
+const css = await readFile(
+  new URL("../calmer-legacy.css", import.meta.url),
+  "utf8",
+);
 const code = stripComments(css);
 
 /** @returns {Array<{ property: string, value: string, line: number }>} */

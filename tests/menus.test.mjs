@@ -13,7 +13,7 @@ const Z = vm.runInNewContext(
   `${await read("context-menu/menus.js")}\nZenContextMenuShared;`,
   {},
 );
-const css = await read("chrome.css");
+const css = await read("calmer-legacy.css");
 // Arrays from another context don't deepEqual this one's.
 const plain = (value) => JSON.parse(JSON.stringify(value));
 

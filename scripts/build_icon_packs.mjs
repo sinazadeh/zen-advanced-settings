@@ -162,7 +162,7 @@ export function buildPackCss(css, id, pack) {
 
 async function main() {
   const root = new URL("../", import.meta.url);
-  const css = await readFile(new URL("chrome.css", root), "utf8");
+  const css = await readFile(new URL("calmer-legacy.css", root), "utf8");
   const packs = JSON.parse(
     await readFile(new URL("context-menu/icons/packs.json", root), "utf8"),
   );

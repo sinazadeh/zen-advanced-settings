@@ -5,7 +5,7 @@
 # scripts/check_selector_targets.mjs and
 # .claude/skills/zcm-zen-updates/SKILL.md.
 
-name: Selector targets
+name: Legacy Selector targets
 
 on:
   schedule:

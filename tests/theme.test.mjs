@@ -29,19 +29,19 @@ test("theme.json points at files that exist", async () => {
     await access(new URL(script, ROOT));
   }
   for (const file of [
-    "menus.js",
+    "catalog.js",
+    "presets.js",
     "settings.html",
     "settings.css",
     "settings.js",
-    "sample.js",
   ]) {
-    await access(new URL(`context-menu/${file}`, ROOT));
+    await access(new URL(`advanced-settings/${file}`, ROOT));
   }
 });
 
 test("the script runs in browser windows and can be switched off live", () => {
   assert.deepEqual(theme.scripts, {
-    "context-menu.uc.js": {
+    "advanced-settings.uc.js": {
       include: ["chrome://browser/content/browser.xhtml"],
     },
   });
@@ -61,17 +61,11 @@ test("moved items return before Firefox cleans up extension items", async () => 
   );
 });
 
-test("the settings page links to the project and its configured sponsor", async () => {
-  const [settings, pageScript, browserScript] = await Promise.all([
-    read("context-menu/settings.html"),
-    read("context-menu/settings.js"),
-    read("context-menu.uc.js"),
-  ]);
-  assert.match(settings, new RegExp(`href="${theme.homepage}"`));
-  assert.match(settings, /href="https:\/\/github\.com\/sponsors\/sinazadeh"/);
-  assert.equal((settings.match(/rel="noopener noreferrer"/g) ?? []).length, 2);
-  assert.match(pageScript, /api\?\.openSupportPage\(link\.href\)/);
-  assert.match(browserScript, /window\.openTrustedLinkIn\(url, "tab"/);
+test("the mod uses its own Sine identity and settings page", async () => {
+  const script = await read("advanced-settings.uc.js");
+  assert.equal(theme.id, "zen-advanced-settings");
+  assert.match(script, /zen-advanced-settings/);
+  assert.match(script, /advanced-settings\/settings\.html/);
 });
 
 test("the startup cache action is disabled until the page runs in Zen", async () => {
@@ -84,20 +78,10 @@ test("the startup cache action is disabled until the page runs in Zen", async ()
   );
 });
 
-test("the version matches the changelog and chrome.css", async () => {
-  const changelog = await read("CHANGELOG.md");
-  const [, latest, date] = changelog.match(/^## \[(\d[^\]]*)\] - (\S+)/m);
-  assert.equal(theme.version, latest, "latest CHANGELOG.md release");
-  assert.equal(
-    theme.updatedAt.slice(0, 10),
-    date,
-    "date of the latest release",
-  );
+test("the new mod does not load Calmer Zen styles", async () => {
   const css = await read("chrome.css");
-  assert.match(
-    css.split("\n")[0],
-    new RegExp(`^/\\* Calmer Zen v${theme.version.replaceAll(".", "\\.")}\\b`),
-  );
+  assert.doesNotMatch(css, /@media|[{}]/);
+  assert.match(theme.version, /^\d+\.\d+\.\d+$/);
 });
 
 test("there is only one mod in the repository", async () => {
